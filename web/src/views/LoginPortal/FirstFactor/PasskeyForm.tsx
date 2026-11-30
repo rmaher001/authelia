@@ -20,6 +20,7 @@ import { getWebAuthnPasskeyOptions, getWebAuthnResult, postWebAuthnPasskeyRespon
 
 export interface Props {
     disabled: boolean;
+    first?: boolean;
     rememberMe: boolean;
 
     onAuthenticationStart: () => void;
@@ -133,18 +134,20 @@ const PasskeyForm = function (props: Props) {
 
     return (
         <Fragment>
-            <div className="w-full">
-                <div className="relative flex items-center py-2">
-                    <Separator className="flex-1" />
-                    <span className="px-3 text-sm uppercase text-muted-foreground">{translate("or")}</span>
-                    <Separator className="flex-1" />
+            {props.first ? null : (
+                <div className="w-full">
+                    <div className="relative flex items-center py-2">
+                        <Separator className="flex-1" />
+                        <span className="px-3 text-sm uppercase text-muted-foreground">{translate("or")}</span>
+                        <Separator className="flex-1" />
+                    </div>
                 </div>
-            </div>
+            )}
             <div className="w-full">
                 <Button
                     id="passkey-sign-in-button"
                     variant="default"
-                    className="w-full"
+                    className={props.first ? "h-14 w-full text-lg" : "w-full"}
                     onClick={handleSignIn}
                     disabled={props.disabled}
                 >
