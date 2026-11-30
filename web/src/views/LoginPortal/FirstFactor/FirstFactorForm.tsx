@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { BroadcastChannel } from "broadcast-channel";
 import { useTranslation } from "react-i18next";
@@ -14,6 +14,7 @@ import { Checkbox } from "@components/UI/Checkbox";
 import { FloatingInput } from "@components/UI/FloatingInput";
 import { Label } from "@components/UI/Label";
 import { PasswordVisibilityToggle } from "@components/UI/PasswordVisibilityToggle";
+import { Separator } from "@components/UI/Separator";
 import { Spinner } from "@components/UI/Spinner";
 import { ResetPasswordStep1Route } from "@constants/Routes";
 import { RedirectionURL, RequestMethod } from "@constants/SearchParams";
@@ -24,6 +25,7 @@ import { usePasswordVisibility } from "@hooks/PasswordVisibility";
 import { useQueryParam } from "@hooks/QueryParam";
 import LoginLayout from "@layouts/LoginLayout";
 import { IsCapsLockModified } from "@services/CapsLock";
+import { isPasskeyRemembered, rememberPasskey } from "@services/PasskeyRemembered";
 import { postFirstFactor } from "@services/Password";
 import PasskeyForm from "@views/LoginPortal/FirstFactor/PasskeyForm";
 
@@ -62,6 +64,10 @@ const FirstFactorForm = function (props: Props) {
     const [passwordError, setPasswordError] = useState(false);
     const [loading, setLoading] = useState(false);
 
+    // Passkey first only where a passkey sign-in has worked in this browser before; elsewhere the usual order.
+    const [passkeyFirst] = useState(() => props.passkeyLogin && isPasskeyRemembered());
+    const [passwordFormOpen, setPasswordFormOpen] = useState(!passkeyFirst);
+
     const usernameRef = useRef<HTMLInputElement | null>(null);
     const passwordRef = useRef<HTMLInputElement | null>(null);
 
@@ -77,10 +83,29 @@ const FirstFactorForm = function (props: Props) {
         passwordRef.current.focus();
     }, [passwordRef]);
 
+    // Focusing the username opens the on-screen keyboard on a phone, which then covers the passkey button: only do it
+    // when there is no passkey button to cover.
     useEffect(() => {
+        if (props.passkeyLogin) return;
+
         const timeout = setTimeout(() => focusUsername(), 10);
         return () => clearTimeout(timeout);
-    }, [focusUsername]);
+    }, [focusUsername, props.passkeyLogin]);
+
+    // Focus the username as soon as the opened form is in the page, while the tap is still the user's gesture.
+    const focusOnOpenRef = useRef(false);
+
+    useEffect(() => {
+        if (!passwordFormOpen || !focusOnOpenRef.current) return;
+
+        focusOnOpenRef.current = false;
+        focusUsername();
+    }, [passwordFormOpen, focusUsername]);
+
+    const handleUsePassword = () => {
+        focusOnOpenRef.current = true;
+        setPasswordFormOpen(true);
+    };
 
     useEffect(() => {
         const handleMessage = (authenticated: boolean) => {
@@ -245,109 +270,143 @@ const FirstFactorForm = function (props: Props) {
         [focusPassword, focusUsername, handleSignIn, password.length, username.length],
     );
 
+    const passkeyForm = props.passkeyLogin ? (
+        <PasskeyForm
+            first={passkeyFirst}
+            disabled={disabled || loading}
+            rememberMe={props.rememberMe}
+            onAuthenticationError={(err) => createErrorNotification(err.message)}
+            onAuthenticationStart={() => {
+                setUsername("");
+                setPassword("");
+                setLoading(true);
+                props.onAuthenticationStart();
+            }}
+            onAuthenticationStop={() => {
+                setLoading(false);
+                props.onAuthenticationStop();
+            }}
+            onAuthenticationSuccess={(url) => {
+                rememberPasskey();
+                setLoading(false);
+                props.onAuthenticationSuccess(url);
+            }}
+        />
+    ) : null;
+
+    const passwordForm = (
+        <Fragment>
+            {passkeyFirst ? (
+                <div className="w-full">
+                    <div className="relative flex items-center py-2">
+                        <Separator className="flex-1" />
+                        <span className="px-3 text-sm uppercase text-muted-foreground">{translate("or")}</span>
+                        <Separator className="flex-1" />
+                    </div>
+                </div>
+            ) : null}
+            <div className="w-full">
+                <FloatingInput
+                    ref={usernameRef}
+                    id="username-textfield"
+                    label={`${translate("Username")} *`}
+                    required
+                    value={username}
+                    error={usernameError}
+                    disabled={disabled}
+                    onChange={(v) => setUsername(v.target.value)}
+                    onFocus={() => setUsernameError(false)}
+                    autoCapitalize="none"
+                    autoComplete="username"
+                    onKeyDown={handleUsernameKeyDown}
+                />
+            </div>
+            <div className="relative w-full">
+                <FloatingInput
+                    ref={passwordRef}
+                    id="password-textfield"
+                    label={`${translate("Password")} *`}
+                    required
+                    disabled={disabled}
+                    value={password}
+                    error={passwordError}
+                    className="pr-10"
+                    onChange={(v) => setPassword(v.target.value)}
+                    onFocus={() => setPasswordError(false)}
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    onKeyDown={handlePasswordKeyDown}
+                    onKeyUp={handlePasswordKeyUp}
+                />
+                <PasswordVisibilityToggle
+                    label={translate("Toggle password visibility")}
+                    showPassword={showPassword}
+                    {...toggleProps}
+                />
+            </div>
+            {passwordCapsLock ? (
+                <div className="w-full px-4">
+                    <Alert variant="warning">
+                        <AlertTitle>{translate("Warning")}</AlertTitle>
+                        {passwordCapsLockPartial
+                            ? translate("The password was partially entered with Caps Lock")
+                            : translate("The password was entered with Caps Lock")}
+                    </Alert>
+                </div>
+            ) : null}
+            {props.rememberMe ? (
+                <div className="-my-2 flex w-full flex-row">
+                    <div className="flex flex-grow items-center gap-2">
+                        <Checkbox
+                            id="remember-checkbox"
+                            disabled={disabled}
+                            checked={rememberMe}
+                            onCheckedChange={handleRememberMeChange}
+                            onKeyDown={handleRememberMeKeyDown}
+                        />
+                        <Label htmlFor="remember-checkbox" className="text-base">
+                            {translate("Remember me")}
+                        </Label>
+                    </div>
+                </div>
+            ) : null}
+            <div className="w-full">
+                <Button
+                    id="sign-in-button"
+                    type="submit"
+                    variant="default"
+                    className="w-full"
+                    disabled={disabled || loading}
+                    onClick={handleSignIn}
+                >
+                    {translate("Sign in")}
+                    {loading ? <Spinner size={20} className="ml-2 h-5 w-5" /> : null}
+                </Button>
+            </div>
+        </Fragment>
+    );
+
     return (
         <LoginLayout id="first-factor-stage" title={translate("Sign in")}>
             <form id={"form-login"} onSubmit={(e) => e.preventDefault()}>
                 <div className="grid grid-cols-1 gap-5">
-                    <div className="w-full">
-                        <FloatingInput
-                            ref={usernameRef}
-                            id="username-textfield"
-                            label={`${translate("Username")} *`}
-                            required
-                            value={username}
-                            error={usernameError}
-                            disabled={disabled}
-                            onChange={(v) => setUsername(v.target.value)}
-                            onFocus={() => setUsernameError(false)}
-                            autoCapitalize="none"
-                            autoComplete="username"
-                            onKeyDown={handleUsernameKeyDown}
-                        />
-                    </div>
-                    <div className="relative w-full">
-                        <FloatingInput
-                            ref={passwordRef}
-                            id="password-textfield"
-                            label={`${translate("Password")} *`}
-                            required
-                            disabled={disabled}
-                            value={password}
-                            error={passwordError}
-                            className="pr-10"
-                            onChange={(v) => setPassword(v.target.value)}
-                            onFocus={() => setPasswordError(false)}
-                            type={showPassword ? "text" : "password"}
-                            autoComplete="current-password"
-                            onKeyDown={handlePasswordKeyDown}
-                            onKeyUp={handlePasswordKeyUp}
-                        />
-                        <PasswordVisibilityToggle
-                            label={translate("Toggle password visibility")}
-                            showPassword={showPassword}
-                            {...toggleProps}
-                        />
-                    </div>
-                    {passwordCapsLock ? (
-                        <div className="w-full px-4">
-                            <Alert variant="warning">
-                                <AlertTitle>{translate("Warning")}</AlertTitle>
-                                {passwordCapsLockPartial
-                                    ? translate("The password was partially entered with Caps Lock")
-                                    : translate("The password was entered with Caps Lock")}
-                            </Alert>
+                    {passkeyFirst ? passkeyForm : null}
+                    {passwordFormOpen ? (
+                        passwordForm
+                    ) : (
+                        <div className="flex w-full flex-row justify-center">
+                            <button
+                                id="use-password-button"
+                                type="button"
+                                disabled={disabled || loading}
+                                className="cursor-pointer py-[13.5px] text-base text-foreground underline underline-offset-4"
+                                onClick={handleUsePassword}
+                            >
+                                {translate("Use a password instead")}
+                            </button>
                         </div>
-                    ) : null}
-                    {props.rememberMe ? (
-                        <div className="-my-2 flex w-full flex-row">
-                            <div className="flex flex-grow items-center gap-2">
-                                <Checkbox
-                                    id="remember-checkbox"
-                                    disabled={disabled}
-                                    checked={rememberMe}
-                                    onCheckedChange={handleRememberMeChange}
-                                    onKeyDown={handleRememberMeKeyDown}
-                                />
-                                <Label htmlFor="remember-checkbox" className="text-base">
-                                    {translate("Remember me")}
-                                </Label>
-                            </div>
-                        </div>
-                    ) : null}
-                    <div className="w-full">
-                        <Button
-                            id="sign-in-button"
-                            type="submit"
-                            variant="default"
-                            className="w-full"
-                            disabled={disabled || loading}
-                            onClick={handleSignIn}
-                        >
-                            {translate("Sign in")}
-                            {loading ? <Spinner size={20} className="ml-2 h-5 w-5" /> : null}
-                        </Button>
-                    </div>
-                    {props.passkeyLogin ? (
-                        <PasskeyForm
-                            disabled={disabled || loading}
-                            rememberMe={props.rememberMe}
-                            onAuthenticationError={(err) => createErrorNotification(err.message)}
-                            onAuthenticationStart={() => {
-                                setUsername("");
-                                setPassword("");
-                                setLoading(true);
-                                props.onAuthenticationStart();
-                            }}
-                            onAuthenticationStop={() => {
-                                setLoading(false);
-                                props.onAuthenticationStop();
-                            }}
-                            onAuthenticationSuccess={(url) => {
-                                setLoading(false);
-                                props.onAuthenticationSuccess(url);
-                            }}
-                        />
-                    ) : null}
+                    )}
+                    {passkeyFirst ? null : passkeyForm}
                     {props.resetPassword ? (
                         <div className="-my-2 flex w-full flex-row justify-end">
                             <button
