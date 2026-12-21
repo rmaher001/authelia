@@ -25,6 +25,7 @@ import {
 import {
     AuthenticationOKResponse,
     FirstFactorPasskeyPath,
+    FirstFactorReauthenticatePasskeyPath,
     OptionalDataServiceResponse,
     ServiceResponse,
     WebAuthnAssertionPath,
@@ -210,6 +211,60 @@ export async function postWebAuthnPasskeyResponse(
     };
 
     return axios.post<ServiceResponse<SignInResponse>>(FirstFactorPasskeyPath, data, { signal });
+}
+
+// getWebAuthnReauthenticateOptions starts a passkey re-authentication of the signed-in user: the challenge only allows
+// that user's own credentials and requires user verification.
+export async function getWebAuthnReauthenticateOptions(
+    signal?: AbortSignal,
+): Promise<PublicKeyCredentialRequestOptionsStatus> {
+    const response = await axios.get<ServiceResponse<CredentialRequest>>(FirstFactorReauthenticatePasskeyPath, {
+        signal,
+    });
+
+    if (response.data.status !== "OK" || response.data.data == null) {
+        return {
+            status: response.status,
+        };
+    }
+
+    return {
+        options: response.data.data.publicKey,
+        status: response.status,
+    };
+}
+
+interface PostFirstFactorReauthenticatePasskeyBody {
+    response: AuthenticationResponseJSON;
+    targetURL?: string;
+    requestMethod?: string;
+    flowID?: string;
+    flow?: string;
+    subflow?: string;
+    userCode?: string;
+}
+
+export async function postWebAuthnReauthenticateResponse(
+    response: AuthenticationResponseJSON,
+    targetURL?: string,
+    requestMethod?: string,
+    flowID?: string,
+    flow?: string,
+    subflow?: string,
+    userCode?: string,
+    signal?: AbortSignal,
+) {
+    const data: PostFirstFactorReauthenticatePasskeyBody = {
+        flow,
+        flowID,
+        requestMethod,
+        response,
+        subflow,
+        targetURL,
+        userCode,
+    };
+
+    return axios.post<ServiceResponse<SignInResponse>>(FirstFactorReauthenticatePasskeyPath, data, { signal });
 }
 
 export async function getWebAuthnRegistrationOptions(

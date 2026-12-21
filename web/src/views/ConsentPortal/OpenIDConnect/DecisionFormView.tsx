@@ -9,6 +9,7 @@ import { useFormStatus } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import LogoutButton from "@components/LogoutButton";
+import PasskeyIcon from "@components/PasskeyIcon";
 import SwitchUserButton from "@components/SwitchUserButton";
 import { Button, ButtonColor } from "@components/UI/Button";
 import { Card } from "@components/UI/Card";
@@ -31,6 +32,7 @@ import { useRedirector } from "@hooks/Redirector";
 import { useRouterNavigate } from "@hooks/RouterNavigate";
 import LoginLayout from "@layouts/LoginLayout";
 import { UserInfo } from "@models/UserInfo";
+import { AssertionResult, AssertionResultFailureString } from "@models/WebAuthn";
 import {
     ConsentGetResponseBody,
     getConsentResponse,
@@ -40,6 +42,12 @@ import {
 } from "@services/ConsentOpenIDConnect";
 import { postFirstFactorReauthenticate } from "@services/Password";
 import { AutheliaState, AuthenticationLevel } from "@services/State";
+import {
+    getWebAuthnReauthenticateOptions,
+    getWebAuthnResult,
+    postWebAuthnReauthenticateResponse,
+} from "@services/WebAuthn";
+import { getPasskeyLogin } from "@utils/Configuration";
 import DecisionFormPreConfiguration from "@views/ConsentPortal/OpenIDConnect/DecisionFormPreConfiguration";
 import DecisionFormReauthentication, {
     Props as ReauthenticationProps,
@@ -52,6 +60,7 @@ const FieldDecision = "decision";
 const DecisionAccept = "accept";
 const DecisionDeny = "deny";
 const DecisionAuthenticate = "authenticate";
+const DecisionPasskey = "passkey";
 const DecisionCancel = "cancel";
 
 type Step = "authenticate" | "decision";
@@ -80,6 +89,10 @@ function DecisionFormView({ state, userInfo }: Props) {
     const [failure, setFailure] = useState<null | string>(null);
 
     const loginChannel = useMemo(() => new BroadcastChannel<boolean>("login"), []);
+
+    // The re-ask offers the passkey when this user has a WebAuthn credential and passkey sign-in is enabled; the server
+    // then accepts a fresh, user-verified assertion by one of the signed-in user's own credentials.
+    const passkeyOffered = !!userInfo?.has_webauthn && getPasskeyLogin();
 
     const passwordRef = useRef<HTMLInputElement | null>(null);
     const responseRef = useRef<ConsentGetResponseBody | undefined>(undefined);
@@ -117,12 +130,12 @@ function DecisionFormView({ state, userInfo }: Props) {
     }, [passwordRef]);
 
     useEffect(() => {
-        if (step !== "authenticate") return;
+        if (step !== "authenticate" || passkeyOffered) return;
 
         const timeout = setTimeout(() => focusPassword(), 10);
 
         return () => clearTimeout(timeout);
-    }, [focusPassword, step]);
+    }, [focusPassword, passkeyOffered, step]);
 
     const navigateCompletion = useCallback(
         (decision: string) => {
@@ -245,6 +258,90 @@ function DecisionFormView({ state, userInfo }: Props) {
         await submitAcceptance();
     }, [flow, flowID, focusPassword, loginChannel, password, subflow, submitAcceptance, translate, userCode]);
 
+    const handlePasskey = useCallback(async () => {
+        const response = responseRef.current;
+
+        if (!response) {
+            return;
+        }
+
+        setErrorPassword(false);
+        setFailure(null);
+
+        let options;
+
+        try {
+            const status = await getWebAuthnReauthenticateOptions();
+
+            if (status.status !== 200 || status.options == null) {
+                setFailure(translate("Failed to initiate security key sign in process", { ns: "portal" }));
+
+                return;
+            }
+
+            options = status.options;
+        } catch (err) {
+            console.error(err);
+
+            setFailure(translate("Failed to initiate security key sign in process", { ns: "portal" }));
+
+            return;
+        }
+
+        const result = await getWebAuthnResult(options);
+
+        if (result.result !== AssertionResult.Success || result.response == null) {
+            setFailure(
+                translate(
+                    result.result === AssertionResult.Success
+                        ? "The browser did not respond with the expected attestation data"
+                        : AssertionResultFailureString(result.result),
+                    { ns: "portal" },
+                ),
+            );
+
+            return;
+        }
+
+        try {
+            const res = await postWebAuthnReauthenticateResponse(
+                result.response,
+                undefined,
+                undefined,
+                flowID,
+                flow,
+                subflow,
+                userCode,
+            );
+
+            if (res.status !== 200 || res.data.status !== "OK") {
+                setFailure(translate("The server rejected the security key", { ns: "portal" }));
+
+                return;
+            }
+
+            await loginChannel.postMessage(true);
+        } catch (err) {
+            console.error(err);
+
+            setFailure(translate("The server rejected the security key", { ns: "portal" }));
+
+            return;
+        }
+
+        const r = await getConsentResponse(flowID, userCode);
+
+        setResponse(r);
+
+        if (r.require_login) {
+            setFailure(translate("Failed to confirm your identity", { ns: "portal" }));
+
+            return;
+        }
+
+        await submitAcceptance();
+    }, [flow, flowID, loginChannel, subflow, submitAcceptance, translate, userCode]);
+
     const handleCancel = useCallback(() => {
         setStep("decision");
         setPassword("");
@@ -285,6 +382,10 @@ function DecisionFormView({ state, userInfo }: Props) {
                     break;
                 case DecisionAuthenticate:
                     await handleAuthenticate();
+
+                    break;
+                case DecisionPasskey:
+                    await handlePasskey();
 
                     break;
                 case DecisionCancel:
@@ -341,8 +442,29 @@ function DecisionFormView({ state, userInfo }: Props) {
                         {authenticating ? (
                             <Card className="gap-0 px-4 py-4">
                                 <p className="mb-2 text-left text-sm text-muted-foreground">
-                                    {translate("Enter your password to confirm your identity", { ns: "portal" })}
+                                    {passkeyOffered
+                                        ? translate(
+                                              "Use your passkey or enter your password to confirm your identity",
+                                              {
+                                                  ns: "portal",
+                                              },
+                                          )
+                                        : translate("Enter your password to confirm your identity", { ns: "portal" })}
                                 </p>
+                                {passkeyOffered ? (
+                                    <>
+                                        <DecisionFormPasskeyButton>
+                                            {translate("Use your passkey", { ns: "portal" })}
+                                        </DecisionFormPasskeyButton>
+                                        <div className="relative flex items-center py-2">
+                                            <Separator className="flex-1" />
+                                            <span className="px-3 text-sm uppercase text-muted-foreground">
+                                                {translate("or", { ns: "portal" })}
+                                            </span>
+                                            <Separator className="flex-1" />
+                                        </div>
+                                    </>
+                                ) : null}
                                 <DecisionFormReauthenticationField
                                     ref={passwordRef}
                                     value={password}
@@ -414,6 +536,29 @@ function DecisionFormReauthenticationField(props: Omit<ReauthenticationProps, "d
     const { pending } = useFormStatus();
 
     return <DecisionFormReauthentication {...props} disabled={pending} />;
+}
+
+function DecisionFormPasskeyButton({ children }: { children: ReactNode }) {
+    const { data, pending } = useFormStatus();
+
+    const active = pending && data?.get(FieldDecision) === DecisionPasskey;
+
+    return (
+        <Button
+            id={"openid-consent-passkey"}
+            type={"submit"}
+            name={FieldDecision}
+            value={DecisionPasskey}
+            formNoValidate
+            className="w-full"
+            disabled={pending}
+            variant={"default"}
+        >
+            <PasskeyIcon />
+            {children}
+            {active ? <Spinner data-testid={"spinner"} size={20} className="ml-2 h-5 w-5" /> : null}
+        </Button>
+    );
 }
 
 interface DecisionFormButtonProps {

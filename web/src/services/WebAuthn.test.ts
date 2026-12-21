@@ -11,9 +11,11 @@ import {
     finishWebAuthnRegistration,
     getWebAuthnOptions,
     getWebAuthnPasskeyOptions,
+    getWebAuthnReauthenticateOptions,
     getWebAuthnRegistrationOptions,
     getWebAuthnResult,
     postWebAuthnPasskeyResponse,
+    postWebAuthnReauthenticateResponse,
     postWebAuthnResponse,
     startWebAuthnRegistration,
     updateUserWebAuthnCredential,
@@ -30,6 +32,7 @@ beforeEach(() => {
 
 vi.mock("@services/Api", () => ({
     FirstFactorPasskeyPath: "/firstfactor/passkey",
+    FirstFactorReauthenticatePasskeyPath: "/firstfactor/reauthenticate/passkey",
     validateStatusAuthentication: vi.fn(),
     validateStatusWebAuthnCreation: vi.fn(),
     WebAuthnAssertionPath: "/webauthn/assertion",
@@ -167,6 +170,51 @@ it("handles webauthn passkey response posting", async () => {
             response: "authResponse",
             subflow: "sub",
             targetURL: "url",
+        },
+        { signal: undefined },
+    );
+    expect(result).toBe("response");
+});
+
+it("handles successful webauthn reauthenticate options", async () => {
+    const mockRes = { data: { data: { publicKey: "options" }, status: "OK" }, status: 200 };
+    (axios.get as any).mockResolvedValue(mockRes);
+
+    const result = await getWebAuthnReauthenticateOptions();
+    expect(axios.get).toHaveBeenCalledWith("/firstfactor/reauthenticate/passkey", { signal: undefined });
+    expect(result).toEqual({ options: "options", status: 200 });
+});
+
+it("handles webauthn reauthenticate options with no data", async () => {
+    const mockRes = { data: { status: "KO" }, status: 401 };
+    (axios.get as any).mockResolvedValue(mockRes);
+
+    const result = await getWebAuthnReauthenticateOptions();
+    expect(result).toEqual({ status: 401 });
+});
+
+it("handles webauthn reauthenticate response posting", async () => {
+    (axios.post as any).mockResolvedValue("response");
+
+    const result = await postWebAuthnReauthenticateResponse(
+        "authResponse" as any,
+        "url",
+        "POST",
+        "flow",
+        "flowtype",
+        "sub",
+        "code",
+    );
+    expect(axios.post).toHaveBeenCalledWith(
+        "/firstfactor/reauthenticate/passkey",
+        {
+            flow: "flowtype",
+            flowID: "flow",
+            requestMethod: "POST",
+            response: "authResponse",
+            subflow: "sub",
+            targetURL: "url",
+            userCode: "code",
         },
         { signal: undefined },
     );
