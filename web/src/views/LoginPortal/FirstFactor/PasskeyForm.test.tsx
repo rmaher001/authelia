@@ -43,7 +43,6 @@ const assertionResponse = { id: "credential-id" };
 
 const defaultProps = {
     disabled: false,
-    first: false,
     onAuthenticationError: vi.fn(),
     onAuthenticationStart: vi.fn(),
     onAuthenticationStop: vi.fn(),
@@ -88,20 +87,13 @@ describe("rendering", () => {
     it("renders passkey sign in button", () => {
         renderForm();
         expect(screen.getByText("Sign in with a passkey")).toBeInTheDocument();
-        expect(screen.getByText("or")).toBeInTheDocument();
         expect(screen.getByTestId("passkey-icon")).toBeInTheDocument();
     });
 
-    it("drops the separator and enlarges the button when shown first", () => {
-        renderForm({ first: true });
+    it("shows a large button and no separator, as it comes first", () => {
+        renderForm();
         expect(screen.queryByText("or")).not.toBeInTheDocument();
         expect(getButton()).toHaveClass("h-14");
-    });
-
-    it("keeps the separator and the normal button size by default", () => {
-        renderForm();
-        expect(screen.getByText("or")).toBeInTheDocument();
-        expect(getButton()).not.toHaveClass("h-14");
     });
 
     it("renders button as disabled when disabled prop is true", () => {
