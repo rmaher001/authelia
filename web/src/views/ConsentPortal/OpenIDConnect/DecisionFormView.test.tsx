@@ -4,6 +4,7 @@
 
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
+import { AssertionResult } from "@models/WebAuthn";
 import {
     getConsentResponse,
     postConsentResponseAccept,
@@ -12,6 +13,12 @@ import {
 } from "@services/ConsentOpenIDConnect";
 import { postFirstFactorReauthenticate } from "@services/Password";
 import { AuthenticationLevel } from "@services/State";
+import {
+    getWebAuthnReauthenticateOptions,
+    getWebAuthnResult,
+    postWebAuthnReauthenticateResponse,
+} from "@services/WebAuthn";
+import { getPasskeyLogin } from "@utils/Configuration";
 import DecisionFormView from "@views/ConsentPortal/OpenIDConnect/DecisionFormView";
 
 const mocks = vi.hoisted(() => ({
@@ -75,6 +82,17 @@ vi.mock("@services/ConsentOpenIDConnect", () => ({
 
 vi.mock("@services/Password", () => ({
     postFirstFactorReauthenticate: vi.fn(),
+}));
+
+vi.mock("@services/WebAuthn", () => ({
+    getWebAuthnReauthenticateOptions: vi.fn(),
+    getWebAuthnResult: vi.fn(),
+    postWebAuthnReauthenticateResponse: vi.fn(),
+}));
+
+vi.mock("@utils/Configuration", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@utils/Configuration")>()),
+    getPasskeyLogin: vi.fn(() => false),
 }));
 
 vi.mock("@layouts/LoginLayout", () => ({
@@ -165,6 +183,7 @@ beforeEach(() => {
     vi.mocked(getConsentResponse).mockResolvedValue(undefined as any);
     vi.mocked(postConsentResponseAccept).mockResolvedValue({ redirect_uri: "https://app.example.com/callback" });
     vi.mocked(postConsentResponseReject).mockResolvedValue({ redirect_uri: "https://app.example.com/denied" });
+    vi.mocked(getPasskeyLogin).mockReturnValue(false);
 });
 
 afterEach(() => {
@@ -910,4 +929,171 @@ it("separates the account actions", async () => {
 
     expect(separator).toBeInTheDocument();
     expect(separator).toHaveAttribute("data-orientation", "vertical");
+});
+
+const passkeyUserInfo = { ...userInfo, has_webauthn: true } as any;
+
+const passkeyAssertion = { id: "credential-id", rawId: "credential-id", response: {}, type: "public-key" } as any;
+
+const renderPasskeyView = (info: any = passkeyUserInfo) =>
+    render(<DecisionFormView state={{ authentication_level: AuthenticationLevel.OneFactor } as any} userInfo={info} />);
+
+const mockPasskeyCeremony = () => {
+    vi.mocked(getWebAuthnReauthenticateOptions).mockResolvedValue({ options: { challenge: "c" } as any, status: 200 });
+    vi.mocked(getWebAuthnResult).mockResolvedValue({ response: passkeyAssertion, result: AssertionResult.Success });
+    vi.mocked(postWebAuthnReauthenticateResponse).mockResolvedValue({ data: { status: "OK" }, status: 200 } as any);
+};
+
+it("offers the passkey on the reauthentication prompt when the user has one", async () => {
+    vi.mocked(getPasskeyLogin).mockReturnValue(true);
+    vi.mocked(getConsentResponse).mockResolvedValue(response({ require_login: true }));
+
+    renderPasskeyView();
+
+    await waitFor(() => expect(screen.getByTestId("login-layout")).toBeInTheDocument());
+
+    await acceptToReauthentication();
+
+    expect(screen.getByRole("button", { name: /Use your passkey/ })).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Submit/ })).toBeInTheDocument();
+});
+
+it("does not take focus to the password when the passkey is offered", async () => {
+    vi.mocked(getPasskeyLogin).mockReturnValue(true);
+    vi.mocked(getConsentResponse).mockResolvedValue(response({ require_login: true }));
+
+    renderPasskeyView();
+
+    await waitFor(() => expect(screen.getByTestId("login-layout")).toBeInTheDocument());
+
+    await acceptToReauthentication();
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(screen.getByLabelText("Password")).not.toHaveFocus();
+});
+
+it("does not offer the passkey when the user has none", async () => {
+    vi.mocked(getPasskeyLogin).mockReturnValue(true);
+    vi.mocked(getConsentResponse).mockResolvedValue(response({ require_login: true }));
+
+    renderPasskeyView({ ...userInfo, has_webauthn: false });
+
+    await waitFor(() => expect(screen.getByTestId("login-layout")).toBeInTheDocument());
+
+    await acceptToReauthentication();
+
+    expect(screen.queryByRole("button", { name: /Use your passkey/ })).not.toBeInTheDocument();
+});
+
+it("does not offer the passkey when passkey sign-in is disabled", async () => {
+    vi.mocked(getConsentResponse).mockResolvedValue(response({ require_login: true }));
+
+    renderPasskeyView();
+
+    await waitFor(() => expect(screen.getByTestId("login-layout")).toBeInTheDocument());
+
+    await acceptToReauthentication();
+
+    expect(screen.queryByRole("button", { name: /Use your passkey/ })).not.toBeInTheDocument();
+});
+
+it("reauthenticates with the passkey and then accepts", async () => {
+    vi.mocked(getPasskeyLogin).mockReturnValue(true);
+    vi.mocked(getConsentResponse)
+        .mockResolvedValueOnce(response({ require_login: true }))
+        .mockResolvedValueOnce(response({ require_login: false }));
+
+    mockPasskeyCeremony();
+
+    renderPasskeyView();
+
+    await waitFor(() => expect(screen.getByTestId("login-layout")).toBeInTheDocument());
+
+    await acceptToReauthentication();
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /Use your passkey/ }));
+    });
+
+    expect(getWebAuthnResult).toHaveBeenCalledWith({ challenge: "c" });
+    expect(postWebAuthnReauthenticateResponse).toHaveBeenCalledWith(
+        passkeyAssertion,
+        undefined,
+        undefined,
+        "flow-1",
+        "openid-connect",
+        null,
+        null,
+    );
+    expect(postFirstFactorReauthenticate).not.toHaveBeenCalled();
+    expect(postConsentResponseAccept).toHaveBeenCalledWith(false, "test-client", [], "flow-1", null, null);
+    expect(mocks.redirect).toHaveBeenCalledWith("https://app.example.com/callback");
+});
+
+it("reports a passkey the browser did not provide inline and allows the password", async () => {
+    vi.mocked(getPasskeyLogin).mockReturnValue(true);
+    vi.mocked(getConsentResponse).mockResolvedValue(response({ require_login: true }));
+
+    mockPasskeyCeremony();
+    vi.mocked(getWebAuthnResult).mockResolvedValue({ result: AssertionResult.FailureUserConsent });
+
+    renderPasskeyView();
+
+    await waitFor(() => expect(screen.getByTestId("login-layout")).toBeInTheDocument());
+
+    await acceptToReauthentication();
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /Use your passkey/ }));
+    });
+
+    expect(postWebAuthnReauthenticateResponse).not.toHaveBeenCalled();
+    expect(postConsentResponseAccept).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Use your passkey/ })).toBeEnabled();
+});
+
+it("reports a passkey the server rejected inline", async () => {
+    vi.mocked(getPasskeyLogin).mockReturnValue(true);
+    vi.mocked(getConsentResponse).mockResolvedValue(response({ require_login: true }));
+
+    mockPasskeyCeremony();
+    vi.mocked(postWebAuthnReauthenticateResponse).mockRejectedValue(new Error("Request failed with status code 401"));
+
+    renderPasskeyView();
+
+    await waitFor(() => expect(screen.getByTestId("login-layout")).toBeInTheDocument());
+
+    await acceptToReauthentication();
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /Use your passkey/ }));
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("The server rejected the security key");
+    expect(postConsentResponseAccept).not.toHaveBeenCalled();
+    expect(mocks.createErrorNotification).not.toHaveBeenCalled();
+});
+
+it("does not accept when the passkey did not satisfy the login requirement", async () => {
+    vi.mocked(getPasskeyLogin).mockReturnValue(true);
+    vi.mocked(getConsentResponse).mockResolvedValue(response({ require_login: true }));
+
+    mockPasskeyCeremony();
+
+    renderPasskeyView();
+
+    await waitFor(() => expect(screen.getByTestId("login-layout")).toBeInTheDocument());
+
+    await acceptToReauthentication();
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /Use your passkey/ }));
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Failed to confirm your identity");
+    expect(postConsentResponseAccept).not.toHaveBeenCalled();
 });
