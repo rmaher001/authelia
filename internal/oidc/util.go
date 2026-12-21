@@ -621,14 +621,20 @@ func ParseSpaceDelimitedFromParameter(form url.Values, key string) oauthelia2.Ar
 // FormRequiresExplicitConsent evaluates form values in the [url.Values] format for evidence that the form requires
 // explicit consent, for example if the client requested explicit consent, or the flow would result in a Refresh Token.
 func FormRequiresExplicitConsent(form url.Values) (required bool) {
-	prompt := ParseSpaceDelimitedFromParameter(form, FormParameterPrompt)
-
-	if prompt.Has(PromptConsent) {
+	// This is required currently as the user will be presented the consent prompt to enter their password.
+	if ParseSpaceDelimitedFromParameter(form, FormParameterPrompt).Has(PromptLogin) {
 		return true
 	}
 
-	// This is required currently as the user will be presented the consent prompt to enter their password.
-	if prompt.Has(PromptLogin) {
+	return FormRequestsExplicitConsent(form)
+}
+
+// FormRequestsExplicitConsent is FormRequiresExplicitConsent without the prompt=login rule: it reports whether the
+// request itself asks for explicit consent (prompt=consent) or would result in a Refresh Token or bearer
+// authorization. A request for which it is false has nothing to consent to on an implicit client, even when it asks
+// for a fresh login.
+func FormRequestsExplicitConsent(form url.Values) (required bool) {
+	if ParseSpaceDelimitedFromParameter(form, FormParameterPrompt).Has(PromptConsent) {
 		return true
 	}
 
