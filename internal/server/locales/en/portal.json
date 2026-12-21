@@ -104,6 +104,8 @@
 	"Touch the token of your security key": "Touch the token of your security key",
 	"Use OpenID to verify your identity": "Use OpenID to verify your identity",
 	"Use a password instead": "Use a password instead",
+	"Use your passkey": "Use your passkey",
+	"Use your passkey or enter your password to confirm your identity": "Use your passkey or enter your password to confirm your identity",
 	"Username": "Username",
 	"Username is required": "Username is required",
 	"Warning": "Warning",

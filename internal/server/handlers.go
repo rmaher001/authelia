@@ -318,6 +318,9 @@ func handlerMain(config *schema.Configuration, providers middlewares.Providers) 
 			r.GET("/api/firstfactor/passkey", middlewareAPI(handlers.FirstFactorPasskeyGET))
 			r.POST("/api/firstfactor/passkey", middlewareAPI(handlers.FirstFactorPasskeyPOST))
 
+			r.GET("/api/firstfactor/reauthenticate/passkey", middleware1FA(handlers.FirstFactorReauthenticatePasskeyGET))
+			r.POST("/api/firstfactor/reauthenticate/passkey", middleware1FA(handlers.FirstFactorReauthenticatePasskeyPOST))
+
 			middlewareRateLimitPassword := middlewares.NewBridgeBuilder(*config, providers).
 				WithPreMiddlewares(middlewares.SecurityHeadersBase, middlewares.SecurityHeadersNoStore, middlewares.SecurityHeadersCSPNone).
 				WithPostMiddlewares(middlewares.NewRateLimiter(middlewares.WithRateLimitConfig(config.Server.Endpoints.RateLimits.SecondFactorPassword), middlewares.WithRateLimitCollector(providers.GarbageCollector)).Middleware(), middlewares.Require1FA).
