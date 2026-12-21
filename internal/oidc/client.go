@@ -545,6 +545,7 @@ func (c *RegisteredClient) GetConsentResponseBody(session RequesterFormSession, 
 		ClientID:          c.ID,
 		ClientDescription: c.Name,
 		PreConfiguration:  c.ConsentPolicy.Mode == ClientConsentModePreConfigured && !disablePreConf,
+		ImplicitConsent:   c.ConsentPolicy.Mode == ClientConsentModeImplicit,
 	}
 
 	if session != nil {

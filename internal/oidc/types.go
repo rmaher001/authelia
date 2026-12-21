@@ -314,6 +314,7 @@ type ConsentGetResponseBody struct {
 	Claims            []string `json:"claims"`
 	EssentialClaims   []string `json:"essential_claims"`
 	RequireLogin      bool     `json:"require_login"`
+	ImplicitConsent   bool     `json:"implicit_consent"`
 }
 
 // ConsentPostRequestBody schema of the request body of the consent POST endpoint.

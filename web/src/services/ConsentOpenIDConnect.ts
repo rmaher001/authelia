@@ -34,6 +34,7 @@ export interface ConsentGetResponseBody {
     claims: null | string[];
     essential_claims: null | string[];
     require_login: boolean;
+    implicit_consent: boolean;
 }
 
 export function getConsentResponse(flowID?: string, userCode?: string) {
