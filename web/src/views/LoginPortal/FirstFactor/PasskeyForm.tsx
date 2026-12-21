@@ -2,14 +2,13 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { Fragment, useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import axios from "axios";
 import { useTranslation } from "react-i18next";
 
 import PasskeyIcon from "@components/PasskeyIcon";
 import { Button } from "@components/UI/Button";
-import { Separator } from "@components/UI/Separator";
 import { Spinner } from "@components/UI/Spinner";
 import { RedirectionURL, RequestMethod } from "@constants/SearchParams";
 import { useAbortSignal } from "@hooks/Abort";
@@ -20,7 +19,6 @@ import { getWebAuthnPasskeyOptions, getWebAuthnResult, postWebAuthnPasskeyRespon
 
 export interface Props {
     disabled: boolean;
-    first?: boolean;
     rememberMe: boolean;
 
     onAuthenticationStart: () => void;
@@ -133,30 +131,19 @@ const PasskeyForm = function (props: Props) {
     ]);
 
     return (
-        <Fragment>
-            {props.first ? null : (
-                <div className="w-full">
-                    <div className="relative flex items-center py-2">
-                        <Separator className="flex-1" />
-                        <span className="px-3 text-sm uppercase text-muted-foreground">{translate("or")}</span>
-                        <Separator className="flex-1" />
-                    </div>
-                </div>
-            )}
-            <div className="w-full">
-                <Button
-                    id="passkey-sign-in-button"
-                    variant="default"
-                    className={props.first ? "h-14 w-full text-lg" : "w-full"}
-                    onClick={handleSignIn}
-                    disabled={props.disabled}
-                >
-                    <PasskeyIcon />
-                    {translate("Sign in with a passkey")}
-                    {loading ? <Spinner size={20} className="ml-2 h-5 w-5" /> : null}
-                </Button>
-            </div>
-        </Fragment>
+        <div className="w-full">
+            <Button
+                id="passkey-sign-in-button"
+                variant="default"
+                className="h-14 w-full text-lg"
+                onClick={handleSignIn}
+                disabled={props.disabled}
+            >
+                <PasskeyIcon />
+                {translate("Sign in with a passkey")}
+                {loading ? <Spinner size={20} className="ml-2 h-5 w-5" /> : null}
+            </Button>
+        </div>
     );
 };
 

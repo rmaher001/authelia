@@ -4,7 +4,6 @@
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-import { PasskeySignInKey } from "@services/PasskeyRemembered";
 import { postFirstFactor } from "@services/Password";
 import FirstFactorForm from "@views/LoginPortal/FirstFactor/FirstFactorForm";
 
@@ -76,7 +75,6 @@ vi.mock("@views/LoginPortal/FirstFactor/PasskeyForm", () => ({
             data-testid="passkey-form"
             data-disabled={String(props.disabled)}
             data-remember-me={String(props.rememberMe)}
-            data-first={String(Boolean(props.first))}
         >
             <button data-testid="passkey-start" onClick={() => props.onAuthenticationStart()} />
             <button data-testid="passkey-stop" onClick={() => props.onAuthenticationStop()} />
@@ -631,6 +629,7 @@ describe("passkey integration", () => {
     it("clears the credentials and starts loading when passkey authentication starts", async () => {
         const { props } = renderForm({ passkeyLogin: true });
 
+        fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
         fillCredentials();
         fireEvent.click(screen.getByTestId("passkey-start"));
 
@@ -687,20 +686,19 @@ describe("passkey first", () => {
     it("does not focus the username on mount when passkey login is on", async () => {
         renderForm({ passkeyLogin: true });
         await new Promise((resolve) => setTimeout(resolve, 50));
-        expect(getUsername()).not.toHaveFocus();
+        expect(document.body).toHaveFocus();
     });
 
-    it("keeps the password form first when no passkey sign-in is remembered", () => {
-        renderForm({ passkeyLogin: true });
-        expect(screen.getByTestId("passkey-form")).toHaveAttribute("data-first", "false");
-        expect(precedes(getUsername(), screen.getByTestId("passkey-form"))).toBe(true);
+    it("shows only the password form when passkey login is off", () => {
+        renderForm({ passkeyLogin: false });
+        expect(getUsername()).toBeInTheDocument();
+        expect(screen.queryByTestId("passkey-form")).not.toBeInTheDocument();
         expect(screen.queryByText("Use a password instead")).not.toBeInTheDocument();
+        expect(screen.queryByText("or")).not.toBeInTheDocument();
     });
 
-    it("puts the passkey first and hides the password form when a passkey sign-in is remembered", () => {
-        localStorage.setItem(PasskeySignInKey, "1");
+    it("puts the passkey first and hides the password form in every browser", () => {
         renderForm({ passkeyLogin: true, rememberMe: true });
-        expect(screen.getByTestId("passkey-form")).toHaveAttribute("data-first", "true");
         expect(screen.queryByLabelText(/Username/)).not.toBeInTheDocument();
         expect(screen.queryByLabelText(/Password/)).not.toBeInTheDocument();
         expect(screen.queryByText("Remember me")).not.toBeInTheDocument();
@@ -709,7 +707,6 @@ describe("passkey first", () => {
     });
 
     it("opens the password form below the passkey and focuses the username at once when asked", () => {
-        localStorage.setItem(PasskeySignInKey, "1");
         renderForm({ passkeyLogin: true });
         fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
         expect(precedes(screen.getByTestId("passkey-form"), screen.getByText("or"))).toBe(true);
@@ -718,62 +715,25 @@ describe("passkey first", () => {
         expect(getUsername()).toHaveFocus();
     });
 
-    it("does not show the separator above the password form in the usual order", () => {
-        renderForm({ passkeyLogin: true });
-        expect(screen.queryByText("or")).not.toBeInTheDocument();
-    });
-
     it("disables the password button while a passkey sign-in is in progress", () => {
-        localStorage.setItem(PasskeySignInKey, "1");
         renderForm({ passkeyLogin: true });
         fireEvent.click(screen.getByTestId("passkey-start"));
         expect(screen.getByRole("button", { name: "Use a password instead" })).toBeDisabled();
     });
 
+    it("enables the password button again after a cancelled or failed passkey sign-in", () => {
+        renderForm({ passkeyLogin: true });
+        fireEvent.click(screen.getByTestId("passkey-start"));
+        fireEvent.click(screen.getByTestId("passkey-stop"));
+        expect(screen.getByRole("button", { name: "Use a password instead" })).toBeEnabled();
+    });
+
     it("signs in with a password after opening the form", async () => {
-        localStorage.setItem(PasskeySignInKey, "1");
         postFirstFactorMock.mockResolvedValue({ redirect: "https://example.com" } as any);
         const { props } = renderForm({ passkeyLogin: true });
         fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
         fillCredentials();
         fireEvent.click(screen.getByRole("button", { name: /^Sign in$/ }));
         await waitFor(() => expect(props.onAuthenticationSuccess).toHaveBeenCalledWith("https://example.com"));
-    });
-
-    it("remembers a successful passkey sign-in", () => {
-        renderForm({ passkeyLogin: true });
-        fireEvent.click(screen.getByTestId("passkey-success"));
-        expect(localStorage.getItem(PasskeySignInKey)).toBe("1");
-    });
-
-    it("does not remember a failed passkey sign-in", () => {
-        renderForm({ passkeyLogin: true });
-        fireEvent.click(screen.getByTestId("passkey-error"));
-        expect(localStorage.getItem(PasskeySignInKey) ?? null).toBeNull();
-    });
-
-    it("ignores the remembered sign-in when passkey login is off", () => {
-        localStorage.setItem(PasskeySignInKey, "1");
-        renderForm({ passkeyLogin: false });
-        expect(getUsername()).toBeInTheDocument();
-        expect(screen.queryByTestId("passkey-form")).not.toBeInTheDocument();
-    });
-
-    it("keeps the password form first when storage cannot be read", () => {
-        vi.spyOn(localStorage, "getItem").mockImplementation(() => {
-            throw new Error("denied");
-        });
-        renderForm({ passkeyLogin: true });
-        expect(getUsername()).toBeInTheDocument();
-        expect(screen.getByTestId("passkey-form")).toHaveAttribute("data-first", "false");
-    });
-
-    it("still reports a passkey sign-in when storage cannot be written", () => {
-        vi.spyOn(localStorage, "setItem").mockImplementation(() => {
-            throw new Error("denied");
-        });
-        const { props } = renderForm({ passkeyLogin: true });
-        fireEvent.click(screen.getByTestId("passkey-success"));
-        expect(props.onAuthenticationSuccess).toHaveBeenCalledWith("https://example.com");
     });
 });

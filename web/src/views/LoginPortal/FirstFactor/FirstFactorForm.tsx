@@ -25,7 +25,6 @@ import { usePasswordVisibility } from "@hooks/PasswordVisibility";
 import { useQueryParam } from "@hooks/QueryParam";
 import LoginLayout from "@layouts/LoginLayout";
 import { IsCapsLockModified } from "@services/CapsLock";
-import { isPasskeyRemembered, rememberPasskey } from "@services/PasskeyRemembered";
 import { postFirstFactor } from "@services/Password";
 import PasskeyForm from "@views/LoginPortal/FirstFactor/PasskeyForm";
 
@@ -64,9 +63,9 @@ const FirstFactorForm = function (props: Props) {
     const [passwordError, setPasswordError] = useState(false);
     const [loading, setLoading] = useState(false);
 
-    // Passkey first only where a passkey sign-in has worked in this browser before; elsewhere the usual order.
-    const [passkeyFirst] = useState(() => props.passkeyLogin && isPasskeyRemembered());
-    const [passwordFormOpen, setPasswordFormOpen] = useState(!passkeyFirst);
+    // With passkey login on, the passkey comes first and the password form waits behind "Use a password instead".
+    const [passwordOpened, setPasswordOpened] = useState(false);
+    const passwordFormOpen = !props.passkeyLogin || passwordOpened;
 
     const usernameRef = useRef<HTMLInputElement | null>(null);
     const passwordRef = useRef<HTMLInputElement | null>(null);
@@ -104,7 +103,7 @@ const FirstFactorForm = function (props: Props) {
 
     const handleUsePassword = () => {
         focusOnOpenRef.current = true;
-        setPasswordFormOpen(true);
+        setPasswordOpened(true);
     };
 
     useEffect(() => {
@@ -272,7 +271,6 @@ const FirstFactorForm = function (props: Props) {
 
     const passkeyForm = props.passkeyLogin ? (
         <PasskeyForm
-            first={passkeyFirst}
             disabled={disabled || loading}
             rememberMe={props.rememberMe}
             onAuthenticationError={(err) => createErrorNotification(err.message)}
@@ -287,7 +285,6 @@ const FirstFactorForm = function (props: Props) {
                 props.onAuthenticationStop();
             }}
             onAuthenticationSuccess={(url) => {
-                rememberPasskey();
                 setLoading(false);
                 props.onAuthenticationSuccess(url);
             }}
@@ -296,7 +293,7 @@ const FirstFactorForm = function (props: Props) {
 
     const passwordForm = (
         <Fragment>
-            {passkeyFirst ? (
+            {props.passkeyLogin ? (
                 <div className="w-full">
                     <div className="relative flex items-center py-2">
                         <Separator className="flex-1" />
@@ -390,7 +387,7 @@ const FirstFactorForm = function (props: Props) {
         <LoginLayout id="first-factor-stage" title={translate("Sign in")}>
             <form id={"form-login"} onSubmit={(e) => e.preventDefault()}>
                 <div className="grid grid-cols-1 gap-5">
-                    {passkeyFirst ? passkeyForm : null}
+                    {passkeyForm}
                     {passwordFormOpen ? (
                         passwordForm
                     ) : (
@@ -406,7 +403,6 @@ const FirstFactorForm = function (props: Props) {
                             </button>
                         </div>
                     )}
-                    {passkeyFirst ? null : passkeyForm}
                     {props.resetPassword ? (
                         <div className="-my-2 flex w-full flex-row justify-end">
                             <button
