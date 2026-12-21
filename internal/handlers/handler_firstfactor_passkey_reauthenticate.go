@@ -219,6 +219,8 @@ func FirstFactorReauthenticatePasskeyPOST(ctx *middlewares.AutheliaCtx) {
 		return
 	}
 
+	// Failures are recorded as AuthTypePasskey, which deliberately does not count toward the 1FA ban (the regulator
+	// counts only auth_type '1FA'), the same as /api/firstfactor/passkey: a signed assertion cannot be brute-forced.
 	fail := func(err error) {
 		doMarkAuthenticationAttempt(ctx, false, regulation.NewBan(regulation.BanTypeNone, userSession.Username, nil), regulation.AuthTypePasskey, err)
 
