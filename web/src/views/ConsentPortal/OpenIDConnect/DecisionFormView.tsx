@@ -390,6 +390,8 @@ function DecisionFormView({ state, userInfo }: Props) {
                 accepted = await handlePasskey();
             } catch (err) {
                 console.error(err);
+
+                setFailure(translate("An unexpected error occurred", { ns: "portal" }));
             }
 
             if (!accepted) {
@@ -397,7 +399,7 @@ function DecisionFormView({ state, userInfo }: Props) {
                 setDirectPasskeyFailed(true);
             }
         })();
-    }, [directPasskey, handlePasskey]);
+    }, [directPasskey, handlePasskey, translate]);
 
     const handleCancel = useCallback(() => {
         setStep("decision");
@@ -442,7 +444,13 @@ function DecisionFormView({ state, userInfo }: Props) {
 
                     break;
                 case DecisionCancel:
-                    handleCancel();
+                    // The fallback of a direct passkey re-ask has no decision step to return to: there is nothing to
+                    // consent to, so cancelling it denies the request and returns to the client.
+                    if (directPasskeyFailed) {
+                        await handleReject();
+                    } else {
+                        handleCancel();
+                    }
 
                     break;
                 default:

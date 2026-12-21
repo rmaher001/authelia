@@ -1316,4 +1316,65 @@ describe("an implicit client asking for a fresh login", () => {
         expect(screen.getByLabelText("Password")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: /Use your passkey/ })).not.toBeInTheDocument();
     });
+
+    it("falls back without accepting when the login is still required after the passkey", async () => {
+        vi.mocked(getPasskeyLogin).mockReturnValue(true);
+        vi.mocked(getConsentResponse).mockResolvedValue(implicitReask());
+
+        mockPasskeyCeremony();
+
+        renderPasskeyView();
+
+        await screen.findByRole("button", { name: /Use your passkey/ });
+
+        expect(postWebAuthnReauthenticateResponse).toHaveBeenCalledTimes(1);
+        expect(getConsentResponse).toHaveBeenCalledTimes(2);
+        expect(postConsentResponseAccept).not.toHaveBeenCalled();
+        expect(screen.getByRole("alert")).toHaveTextContent("Failed to confirm your identity");
+        expect(screen.getByLabelText("Password")).toBeEnabled();
+        expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
+
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+        expect(getWebAuthnResult).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports a failure when the acceptance throws after the passkey", async () => {
+        vi.mocked(getPasskeyLogin).mockReturnValue(true);
+        vi.mocked(getConsentResponse)
+            .mockResolvedValueOnce(implicitReask())
+            .mockResolvedValueOnce(implicitReask({ require_login: false }));
+        vi.mocked(postConsentResponseAccept).mockRejectedValue(new Error("network"));
+
+        mockPasskeyCeremony();
+
+        renderPasskeyView();
+
+        await screen.findByRole("button", { name: /Use your passkey/ });
+
+        expect(screen.getByRole("alert")).toHaveTextContent("An unexpected error occurred");
+        expect(mocks.redirect).not.toHaveBeenCalled();
+    });
+
+    it("denies and returns to the client when the fallback is cancelled", async () => {
+        vi.mocked(getPasskeyLogin).mockReturnValue(true);
+        vi.mocked(getConsentResponse).mockResolvedValue(implicitReask());
+
+        mockPasskeyCeremony();
+        vi.mocked(getWebAuthnResult).mockResolvedValue({ result: AssertionResult.FailureUserConsent });
+
+        renderPasskeyView();
+
+        const cancel = await screen.findByRole("button", { name: /Cancel/ });
+
+        await act(async () => {
+            fireEvent.click(cancel);
+        });
+
+        await waitFor(() => expect(mocks.redirect).toHaveBeenCalledWith("https://app.example.com/denied"));
+
+        expect(postConsentResponseReject).toHaveBeenCalledWith("test-client", "flow-1", null, null);
+        expect(postConsentResponseAccept).not.toHaveBeenCalled();
+        expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
+    });
 });
