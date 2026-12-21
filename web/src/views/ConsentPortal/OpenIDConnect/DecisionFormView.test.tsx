@@ -123,6 +123,7 @@ const response = (overrides: Partial<any> = {}) => ({
     client_description: "Test Client",
     client_id: "test-client",
     essential_claims: null,
+    implicit_consent: false,
     pre_configuration: false,
     require_login: false,
     resource: [],
@@ -1147,4 +1148,172 @@ it("submits the password, not the passkey, when Enter is pressed in the password
         ),
     );
     expect(getWebAuthnReauthenticateOptions).not.toHaveBeenCalled();
+});
+
+describe("an implicit client asking for a fresh login", () => {
+    const implicitReask = (overrides: Partial<any> = {}) =>
+        response({ implicit_consent: true, require_login: true, ...overrides });
+
+    it("starts the passkey ceremony on load without a click and without the decision", async () => {
+        vi.mocked(getPasskeyLogin).mockReturnValue(true);
+        vi.mocked(getConsentResponse)
+            .mockResolvedValueOnce(implicitReask())
+            .mockResolvedValueOnce(implicitReask({ require_login: false }));
+
+        mockPasskeyCeremony();
+
+        let resolveAssertion: (value: any) => void = () => {};
+
+        vi.mocked(getWebAuthnResult).mockReturnValue(new Promise((resolve) => (resolveAssertion = resolve)));
+
+        renderPasskeyView();
+
+        await waitFor(() => expect(getWebAuthnResult).toHaveBeenCalledWith({ challenge: "c" }));
+
+        expect(screen.getByText("Confirm with your passkey")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Deny/ })).not.toBeInTheDocument();
+        expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Use your passkey/ })).not.toBeInTheDocument();
+
+        await act(async () => {
+            resolveAssertion({ response: passkeyAssertion, result: AssertionResult.Success });
+        });
+
+        await waitFor(() => expect(mocks.redirect).toHaveBeenCalledWith("https://app.example.com/callback"));
+
+        expect(postWebAuthnReauthenticateResponse).toHaveBeenCalledWith(
+            passkeyAssertion,
+            undefined,
+            undefined,
+            "flow-1",
+            "openid-connect",
+            null,
+            null,
+        );
+        expect(postFirstFactorReauthenticate).not.toHaveBeenCalled();
+        expect(postConsentResponseAccept).toHaveBeenCalledWith(false, "test-client", [], "flow-1", null, null);
+        expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
+        expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    });
+
+    it("falls back to the passkey button and the password, without retrying, when the browser refuses", async () => {
+        vi.mocked(getPasskeyLogin).mockReturnValue(true);
+        vi.mocked(getConsentResponse).mockResolvedValue(implicitReask());
+
+        mockPasskeyCeremony();
+        vi.mocked(getWebAuthnResult).mockResolvedValue({ result: AssertionResult.FailureUserConsent });
+
+        renderPasskeyView();
+
+        await screen.findByRole("button", { name: /Use your passkey/ });
+
+        expect(screen.getByLabelText("Password")).toBeEnabled();
+        expect(screen.getByRole("button", { name: /Submit/ })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Deny/ })).not.toBeInTheDocument();
+        expect(screen.queryByText("Confirm with your passkey")).not.toBeInTheDocument();
+
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+        expect(getWebAuthnResult).toHaveBeenCalledTimes(1);
+        expect(postWebAuthnReauthenticateResponse).not.toHaveBeenCalled();
+        expect(postConsentResponseAccept).not.toHaveBeenCalled();
+    });
+
+    it("falls back to the passkey button and the password when the ceremony throws", async () => {
+        vi.mocked(getPasskeyLogin).mockReturnValue(true);
+        vi.mocked(getConsentResponse).mockResolvedValue(implicitReask());
+
+        mockPasskeyCeremony();
+        vi.mocked(getWebAuthnResult).mockRejectedValue(new Error("NotAllowedError"));
+
+        renderPasskeyView();
+
+        await screen.findByRole("button", { name: /Use your passkey/ });
+
+        expect(screen.getByLabelText("Password")).toBeEnabled();
+        expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
+
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+        expect(getWebAuthnResult).toHaveBeenCalledTimes(1);
+        expect(postConsentResponseAccept).not.toHaveBeenCalled();
+    });
+
+    it("lets the user retry the passkey by hand from the fallback", async () => {
+        vi.mocked(getPasskeyLogin).mockReturnValue(true);
+        vi.mocked(getConsentResponse)
+            .mockResolvedValueOnce(implicitReask())
+            .mockResolvedValueOnce(implicitReask({ require_login: false }));
+
+        mockPasskeyCeremony();
+        vi.mocked(getWebAuthnResult).mockResolvedValueOnce({ result: AssertionResult.FailureUserConsent });
+
+        renderPasskeyView();
+
+        const button = await screen.findByRole("button", { name: /Use your passkey/ });
+
+        await act(async () => {
+            fireEvent.click(button);
+        });
+
+        expect(getWebAuthnResult).toHaveBeenCalledTimes(2);
+        expect(postConsentResponseAccept).toHaveBeenCalledWith(false, "test-client", [], "flow-1", null, null);
+        expect(mocks.redirect).toHaveBeenCalledWith("https://app.example.com/callback");
+    });
+
+    it("shows the decision for an explicit client", async () => {
+        vi.mocked(getPasskeyLogin).mockReturnValue(true);
+        vi.mocked(getConsentResponse).mockResolvedValue(implicitReask({ implicit_consent: false }));
+
+        mockPasskeyCeremony();
+
+        renderPasskeyView();
+
+        await screen.findByRole("button", { name: /Accept/ });
+
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+        expect(screen.getByRole("button", { name: /Deny/ })).toBeInTheDocument();
+        expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+        expect(getWebAuthnReauthenticateOptions).not.toHaveBeenCalled();
+        expect(getWebAuthnResult).not.toHaveBeenCalled();
+    });
+
+    it("shows the decision when no fresh login is required", async () => {
+        vi.mocked(getPasskeyLogin).mockReturnValue(true);
+        vi.mocked(getConsentResponse).mockResolvedValue(implicitReask({ require_login: false }));
+
+        mockPasskeyCeremony();
+
+        renderPasskeyView();
+
+        await screen.findByRole("button", { name: /Accept/ });
+
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+        expect(getWebAuthnReauthenticateOptions).not.toHaveBeenCalled();
+        expect(getWebAuthnResult).not.toHaveBeenCalled();
+    });
+
+    it("keeps the decision and then the password for an implicit client when no passkey is offered", async () => {
+        vi.mocked(getConsentResponse).mockResolvedValue(implicitReask());
+
+        mockPasskeyCeremony();
+
+        renderPasskeyView({ ...userInfo, has_webauthn: false });
+
+        await screen.findByRole("button", { name: /Accept/ });
+
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+        expect(getWebAuthnReauthenticateOptions).not.toHaveBeenCalled();
+        expect(getWebAuthnResult).not.toHaveBeenCalled();
+
+        await acceptToReauthentication();
+
+        expect(screen.getByLabelText("Password")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Use your passkey/ })).not.toBeInTheDocument();
+    });
 });

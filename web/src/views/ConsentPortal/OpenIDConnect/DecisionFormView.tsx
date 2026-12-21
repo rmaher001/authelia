@@ -87,6 +87,8 @@ function DecisionFormView({ state, userInfo }: Props) {
     const [errorPassword, setErrorPassword] = useState(false);
     const [failure, setFailure] = useState<null | string>(null);
     const [passkeyPending, setPasskeyPending] = useState(false);
+    const [implicitReask, setImplicitReask] = useState(false);
+    const [directPasskeyFailed, setDirectPasskeyFailed] = useState(false);
 
     const loginChannel = useMemo(() => new BroadcastChannel<boolean>("login"), []);
 
@@ -94,8 +96,15 @@ function DecisionFormView({ state, userInfo }: Props) {
     // then accepts a fresh, user-verified assertion by one of the signed-in user's own credentials.
     const passkeyOffered = !!userInfo?.has_webauthn && getPasskeyLogin();
 
+    // A re-ask for an implicit client has nothing to consent to, so when the passkey is offered the ceremony starts as
+    // soon as the consent is loaded, with no decision and no prompt. If the browser refuses to start it without a user
+    // gesture, or it fails or is cancelled, the prompt with the passkey button and the password takes its place, and
+    // the ceremony is not started again by itself. The server accepts exactly what it accepts from the button.
+    const directPasskey = implicitReask && passkeyOffered && !directPasskeyFailed;
+
     const passwordRef = useRef<HTMLInputElement | null>(null);
     const responseRef = useRef<ConsentGetResponseBody | undefined>(undefined);
+    const directPasskeyStartedRef = useRef(false);
 
     responseRef.current = response;
 
@@ -107,6 +116,7 @@ function DecisionFormView({ state, userInfo }: Props) {
                 .then((r) => {
                     setResponse(r);
                     setClaims(r.claims || []);
+                    setImplicitReask(r.require_login && !!r.implicit_consent);
                 })
                 .catch((error) => {
                     setError(error);
@@ -156,11 +166,12 @@ function DecisionFormView({ state, userInfo }: Props) {
         [flow, navigate, subflow],
     );
 
+    // Returns true when the acceptance was submitted and the user is on the way to the next page.
     const submitAcceptance = useCallback(async () => {
         const response = responseRef.current;
 
         if (!response) {
-            return;
+            return false;
         }
 
         const res = await postConsentResponseAccept(
@@ -177,14 +188,20 @@ function DecisionFormView({ state, userInfo }: Props) {
                 await putDeviceCodeFlowUserCode(res.flow_id, userCode);
 
                 navigateCompletion(DecisionAccepted);
-            } else {
-                createErrorNotification(translate("Failed to submit the user code"));
+
+                return true;
             }
+
+            createErrorNotification(translate("Failed to submit the user code"));
         } else if (res.redirect_uri) {
             redirect(res.redirect_uri);
+
+            return true;
         } else {
             createErrorNotification(translate("Failed to redirect you", { ns: "portal" }));
         }
+
+        return false;
     }, [
         claims,
         createErrorNotification,
@@ -258,11 +275,12 @@ function DecisionFormView({ state, userInfo }: Props) {
         await submitAcceptance();
     }, [flow, flowID, focusPassword, loginChannel, password, subflow, submitAcceptance, translate, userCode]);
 
-    const handlePasskey = useCallback(async () => {
+    // Returns true when the passkey re-authenticated the user and the acceptance was submitted.
+    const handlePasskey = useCallback(async (): Promise<boolean> => {
         const response = responseRef.current;
 
         if (!response) {
-            return;
+            return false;
         }
 
         setErrorPassword(false);
@@ -276,7 +294,7 @@ function DecisionFormView({ state, userInfo }: Props) {
             if (status.status !== 200 || status.options == null) {
                 setFailure(translate("Failed to start the passkey sign in", { ns: "portal" }));
 
-                return;
+                return false;
             }
 
             options = status.options;
@@ -285,7 +303,7 @@ function DecisionFormView({ state, userInfo }: Props) {
 
             setFailure(translate("Failed to start the passkey sign in", { ns: "portal" }));
 
-            return;
+            return false;
         }
 
         const result = await getWebAuthnResult(options);
@@ -300,7 +318,7 @@ function DecisionFormView({ state, userInfo }: Props) {
                 ),
             );
 
-            return;
+            return false;
         }
 
         try {
@@ -317,7 +335,7 @@ function DecisionFormView({ state, userInfo }: Props) {
             if (res.status !== 200 || res.data.status !== "OK") {
                 setFailure(translate("The server rejected the passkey", { ns: "portal" }));
 
-                return;
+                return false;
             }
 
             await loginChannel.postMessage(true);
@@ -326,7 +344,7 @@ function DecisionFormView({ state, userInfo }: Props) {
 
             setFailure(translate("The server rejected the passkey", { ns: "portal" }));
 
-            return;
+            return false;
         }
 
         const r = await getConsentResponse(flowID, userCode);
@@ -336,10 +354,10 @@ function DecisionFormView({ state, userInfo }: Props) {
         if (r.require_login) {
             setFailure(translate("Failed to confirm your identity", { ns: "portal" }));
 
-            return;
+            return false;
         }
 
-        await submitAcceptance();
+        return await submitAcceptance();
     }, [flow, flowID, loginChannel, subflow, submitAcceptance, translate, userCode]);
 
     // The passkey button is not a submit button: implicit submission (Enter in the password field, or a password
@@ -359,6 +377,27 @@ function DecisionFormView({ state, userInfo }: Props) {
             setPasskeyPending(false);
         }
     }, [createErrorNotification, handlePasskey, passkeyPending, translate]);
+
+    useEffect(() => {
+        if (!directPasskey || directPasskeyStartedRef.current) return;
+
+        directPasskeyStartedRef.current = true;
+
+        (async () => {
+            let accepted = false;
+
+            try {
+                accepted = await handlePasskey();
+            } catch (err) {
+                console.error(err);
+            }
+
+            if (!accepted) {
+                setStep("authenticate");
+                setDirectPasskeyFailed(true);
+            }
+        })();
+    }, [directPasskey, handlePasskey]);
 
     const handleCancel = useCallback(() => {
         setStep("decision");
@@ -425,6 +464,24 @@ function DecisionFormView({ state, userInfo }: Props) {
             <div>
                 <LoadingPage />
             </div>
+        );
+    }
+
+    if (directPasskey) {
+        return (
+            <LoginLayout
+                id={"openid-consent-passkey-stage"}
+                title={`${translate("Hi", { ns: "portal" })} ${userInfo.display_name}`}
+                maxWidth={"sm"}
+            >
+                <div className="flex w-full flex-col items-center gap-4">
+                    <PasskeyIcon />
+                    <p className="text-sm text-muted-foreground">
+                        {translate("Confirm with your passkey", { ns: "portal" })}
+                    </p>
+                    <Spinner data-testid={"spinner"} size={20} className="h-5 w-5" />
+                </div>
+            </LoginLayout>
         );
     }
 
