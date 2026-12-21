@@ -60,7 +60,6 @@ const FieldDecision = "decision";
 const DecisionAccept = "accept";
 const DecisionDeny = "deny";
 const DecisionAuthenticate = "authenticate";
-const DecisionPasskey = "passkey";
 const DecisionCancel = "cancel";
 
 type Step = "authenticate" | "decision";
@@ -87,6 +86,7 @@ function DecisionFormView({ state, userInfo }: Props) {
     const [password, setPassword] = useState("");
     const [errorPassword, setErrorPassword] = useState(false);
     const [failure, setFailure] = useState<null | string>(null);
+    const [passkeyPending, setPasskeyPending] = useState(false);
 
     const loginChannel = useMemo(() => new BroadcastChannel<boolean>("login"), []);
 
@@ -274,7 +274,7 @@ function DecisionFormView({ state, userInfo }: Props) {
             const status = await getWebAuthnReauthenticateOptions();
 
             if (status.status !== 200 || status.options == null) {
-                setFailure(translate("Failed to initiate security key sign in process", { ns: "portal" }));
+                setFailure(translate("Failed to start the passkey sign in", { ns: "portal" }));
 
                 return;
             }
@@ -283,7 +283,7 @@ function DecisionFormView({ state, userInfo }: Props) {
         } catch (err) {
             console.error(err);
 
-            setFailure(translate("Failed to initiate security key sign in process", { ns: "portal" }));
+            setFailure(translate("Failed to start the passkey sign in", { ns: "portal" }));
 
             return;
         }
@@ -315,7 +315,7 @@ function DecisionFormView({ state, userInfo }: Props) {
             );
 
             if (res.status !== 200 || res.data.status !== "OK") {
-                setFailure(translate("The server rejected the security key", { ns: "portal" }));
+                setFailure(translate("The server rejected the passkey", { ns: "portal" }));
 
                 return;
             }
@@ -324,7 +324,7 @@ function DecisionFormView({ state, userInfo }: Props) {
         } catch (err) {
             console.error(err);
 
-            setFailure(translate("The server rejected the security key", { ns: "portal" }));
+            setFailure(translate("The server rejected the passkey", { ns: "portal" }));
 
             return;
         }
@@ -341,6 +341,24 @@ function DecisionFormView({ state, userInfo }: Props) {
 
         await submitAcceptance();
     }, [flow, flowID, loginChannel, subflow, submitAcceptance, translate, userCode]);
+
+    // The passkey button is not a submit button: implicit submission (Enter in the password field, or a password
+    // manager submitting) always uses the form's first submit button, which must stay the password's Submit.
+    const handlePasskeyClick = useCallback(async () => {
+        if (passkeyPending) return;
+
+        setPasskeyPending(true);
+
+        try {
+            await handlePasskey();
+        } catch (err) {
+            console.error(err);
+
+            createErrorNotification(translate("An unexpected error occurred", { ns: "portal" }));
+        } finally {
+            setPasskeyPending(false);
+        }
+    }, [createErrorNotification, handlePasskey, passkeyPending, translate]);
 
     const handleCancel = useCallback(() => {
         setStep("decision");
@@ -382,10 +400,6 @@ function DecisionFormView({ state, userInfo }: Props) {
                     break;
                 case DecisionAuthenticate:
                     await handleAuthenticate();
-
-                    break;
-                case DecisionPasskey:
-                    await handlePasskey();
 
                     break;
                 case DecisionCancel:
@@ -453,7 +467,7 @@ function DecisionFormView({ state, userInfo }: Props) {
                                 </p>
                                 {passkeyOffered ? (
                                     <>
-                                        <DecisionFormPasskeyButton>
+                                        <DecisionFormPasskeyButton active={passkeyPending} onClick={handlePasskeyClick}>
                                             {translate("Use your passkey", { ns: "portal" })}
                                         </DecisionFormPasskeyButton>
                                         <div className="relative flex items-center py-2">
@@ -486,6 +500,7 @@ function DecisionFormView({ state, userInfo }: Props) {
                                     <DecisionFormButton
                                         id={"openid-consent-authenticate"}
                                         decision={DecisionAuthenticate}
+                                        disabled={passkeyPending}
                                         color={"primary"}
                                         tooltip={translate("You must reauthenticate to be able to give consent")}
                                     >
@@ -494,6 +509,7 @@ function DecisionFormView({ state, userInfo }: Props) {
                                     <DecisionFormButton
                                         id={"openid-consent-cancel"}
                                         decision={DecisionCancel}
+                                        disabled={passkeyPending}
                                         color={"secondary"}
                                         variant={"outline"}
                                         formNoValidate
@@ -538,21 +554,23 @@ function DecisionFormReauthenticationField(props: Omit<ReauthenticationProps, "d
     return <DecisionFormReauthentication {...props} disabled={pending} />;
 }
 
-function DecisionFormPasskeyButton({ children }: { children: ReactNode }) {
-    const { data, pending } = useFormStatus();
+interface DecisionFormPasskeyButtonProps {
+    active: boolean;
+    children: ReactNode;
+    onClick: () => void;
+}
 
-    const active = pending && data?.get(FieldDecision) === DecisionPasskey;
+function DecisionFormPasskeyButton({ active, children, onClick }: DecisionFormPasskeyButtonProps) {
+    const { pending } = useFormStatus();
 
     return (
         <Button
             id={"openid-consent-passkey"}
-            type={"submit"}
-            name={FieldDecision}
-            value={DecisionPasskey}
-            formNoValidate
+            type={"button"}
             className="w-full"
-            disabled={pending}
+            disabled={pending || active}
             variant={"default"}
+            onClick={onClick}
         >
             <PasskeyIcon />
             {children}

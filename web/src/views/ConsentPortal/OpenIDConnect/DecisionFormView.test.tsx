@@ -1073,7 +1073,7 @@ it("reports a passkey the server rejected inline", async () => {
         fireEvent.click(screen.getByRole("button", { name: /Use your passkey/ }));
     });
 
-    expect(screen.getByRole("alert")).toHaveTextContent("The server rejected the security key");
+    expect(screen.getByRole("alert")).toHaveTextContent("The server rejected the passkey");
     expect(postConsentResponseAccept).not.toHaveBeenCalled();
     expect(mocks.createErrorNotification).not.toHaveBeenCalled();
 });
@@ -1096,4 +1096,55 @@ it("does not accept when the passkey did not satisfy the login requirement", asy
 
     expect(screen.getByRole("alert")).toHaveTextContent("Failed to confirm your identity");
     expect(postConsentResponseAccept).not.toHaveBeenCalled();
+});
+
+// jsdom does not implement HTML implicit submission, so this follows the spec's algorithm: Enter in a text field
+// submits the form through its default button (the first submit button in tree order) unless the keydown was
+// cancelled.
+const pressEnterIn = (input: HTMLElement) => {
+    const notCancelled = fireEvent.keyDown(input, { code: "Enter", key: "Enter" });
+
+    if (!notCancelled) return;
+
+    const form = (input as HTMLInputElement).form;
+    const defaultButton = form?.querySelector<HTMLButtonElement>('button[type="submit"], input[type="submit"]');
+
+    defaultButton?.click();
+};
+
+it("submits the password, not the passkey, when Enter is pressed in the password field", async () => {
+    vi.mocked(getPasskeyLogin).mockReturnValue(true);
+    vi.mocked(getConsentResponse)
+        .mockResolvedValueOnce(response({ require_login: true }))
+        .mockResolvedValueOnce(response({ require_login: false }));
+
+    vi.mocked(postFirstFactorReauthenticate).mockResolvedValue(undefined as any);
+    mockPasskeyCeremony();
+
+    renderPasskeyView();
+
+    await waitFor(() => expect(screen.getByTestId("login-layout")).toBeInTheDocument());
+
+    await acceptToReauthentication();
+
+    await act(async () => {
+        fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password" } });
+    });
+
+    await act(async () => {
+        pressEnterIn(screen.getByLabelText("Password"));
+    });
+
+    await waitFor(() =>
+        expect(postFirstFactorReauthenticate).toHaveBeenCalledWith(
+            "password",
+            undefined,
+            undefined,
+            "flow-1",
+            "openid-connect",
+            null,
+            null,
+        ),
+    );
+    expect(getWebAuthnReauthenticateOptions).not.toHaveBeenCalled();
 });
