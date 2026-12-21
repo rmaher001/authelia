@@ -375,3 +375,54 @@ func (e *timeoutError) Error() string { return "i/o timeout" }
 func (e *timeoutError) Timeout() bool { return true }
 
 func (e *timeoutError) Temporary() bool { return true }
+
+func TestHandlerMainPasskeyReauthenticateRoutes(t *testing.T) {
+	provider, err := templates.New(templates.Config{})
+	require.NoError(t, err)
+
+	require.NoError(t, provider.LoadTemplatedAssets(assets))
+
+	testCases := []struct {
+		name     string
+		webauthn schema.WebAuthn
+		routed   bool
+	}{
+		{"ShouldRouteWithPasskeyLogin", schema.WebAuthn{EnablePasskeyLogin: true}, true},
+		{"ShouldNotRouteWithoutPasskeyLogin", schema.WebAuthn{}, false},
+		{"ShouldNotRouteWithWebAuthnDisabled", schema.WebAuthn{Disable: true, EnablePasskeyLogin: true}, false},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			config := &schema.Configuration{
+				Server: schema.Server{
+					Address:   schema.DefaultServerConfiguration.Address,
+					Endpoints: schema.DefaultServerConfiguration.Endpoints,
+				},
+				WebAuthn: tc.webauthn,
+			}
+
+			providers := middlewares.NewProvidersBasic()
+			providers.Random = random.NewMathematical()
+			providers.Templates = provider
+
+			handler, err := handlerMain(config, providers)
+			require.NoError(t, err)
+
+			for _, method := range []string{fasthttp.MethodGet, fasthttp.MethodPost} {
+				ctx := &fasthttp.RequestCtx{}
+
+				ctx.Request.Header.SetMethod(method)
+				ctx.Request.SetRequestURI("/api/firstfactor/reauthenticate/passkey")
+
+				handler(ctx)
+
+				if tc.routed {
+					assert.NotEqual(t, fasthttp.StatusNotFound, ctx.Response.StatusCode(), method)
+				} else {
+					assert.Equal(t, fasthttp.StatusNotFound, ctx.Response.StatusCode(), method)
+				}
+			}
+		})
+	}
+}

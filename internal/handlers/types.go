@@ -139,6 +139,17 @@ type bodyFirstFactorReauthenticateRequest struct {
 	UserCode      string `json:"userCode"`
 }
 
+type bodyFirstFactorReauthenticatePasskeyRequest struct {
+	TargetURL     string `json:"targetURL"`
+	RequestMethod string `json:"requestMethod"`
+	FlowID        string `json:"flowID"`
+	Flow          string `json:"flow"`
+	SubFlow       string `json:"subflow"`
+	UserCode      string `json:"userCode"`
+
+	Response json.RawMessage `json:"response"`
+}
+
 type checkURIWithinDomainRequestBody struct {
 	URI string `json:"uri"`
 }
