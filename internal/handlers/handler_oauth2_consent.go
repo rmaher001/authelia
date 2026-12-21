@@ -139,7 +139,13 @@ func handleOAuth2ConsentUseCodeGET(ctx *middlewares.AutheliaCtx, raw []byte) {
 		return
 	}
 
-	if err = ctx.SetJSONBody(client.GetConsentResponseBody(device, form, userSession.LastAuthenticatedTime(), true)); err != nil {
+	body := client.GetConsentResponseBody(device, form, userSession.LastAuthenticatedTime(), true)
+
+	// The device authorization consent screen shows which client the typed user code belongs to, which is the defence
+	// against device code phishing, so it is never treated as having nothing to consent to.
+	body.ImplicitConsent = false
+
+	if err = ctx.SetJSONBody(body); err != nil {
 		ctx.GetLogger().
 			WithError(err).
 			WithFields(map[string]any{logging.FieldClientID: device.ClientID, logging.FieldSessionID: device.ID, logging.FieldRequestID: device.RequestID, logging.FieldUsername: userSession.Username}).

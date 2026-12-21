@@ -545,7 +545,6 @@ func (c *RegisteredClient) GetConsentResponseBody(session RequesterFormSession, 
 		ClientID:          c.ID,
 		ClientDescription: c.Name,
 		PreConfiguration:  c.ConsentPolicy.Mode == ClientConsentModePreConfigured && !disablePreConf,
-		ImplicitConsent:   c.ConsentPolicy.Mode == ClientConsentModeImplicit,
 	}
 
 	if session != nil {
@@ -570,6 +569,7 @@ func (c *RegisteredClient) GetConsentResponseBody(session RequesterFormSession, 
 			}
 
 			body.RequireLogin = RequestFormRequiresLogin(form, session.GetRequestedAt(), authTime)
+			body.ImplicitConsent = c.ConsentPolicy.Mode == ClientConsentModeImplicit && !FormRequestsExplicitConsent(form)
 
 			if body.PreConfiguration && FormRequiresExplicitConsent(form) {
 				body.PreConfiguration = false

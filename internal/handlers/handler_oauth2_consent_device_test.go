@@ -120,6 +120,34 @@ func TestOAuth2ConsentDeviceAuthorizationGET(t *testing.T) {
 		assert.Equal(t, testOIDCDeviceCodeID, body["client_id"])
 		assert.Contains(t, body, "scopes")
 	})
+
+	t.Run("ShouldNotReportImplicitConsentForAnImplicitClient", func(t *testing.T) {
+		mock := mocks.NewMockAutheliaCtxWithUserSession(t, newTestOIDCUserSession(1))
+		defer mock.Close()
+
+		client := newTestOIDCDeviceCodeClient(t)
+		client.ConsentMode = "implicit"
+
+		config := newTestOIDCConfig(t)
+		config.Clients = []schema.IdentityProvidersOpenIDConnectClient{client}
+
+		setupTestOIDCProvider(t, mock, config)
+		setupTestOIDCDeviceCodeStore(t, mock)
+
+		userCode := mustGetTestOIDCUserCode(t, mock)
+
+		mock.Ctx.Response.Reset()
+		mock.Ctx.Request.SetRequestURI("/api/oidc/consent?user_code=" + userCode)
+
+		OAuth2ConsentGET(mock.Ctx)
+
+		body := map[string]any{}
+
+		mock.GetResponseData(t, &body)
+
+		assert.Equal(t, testOIDCDeviceCodeID, body["client_id"])
+		assert.Equal(t, false, body["implicit_consent"])
+	})
 }
 
 func TestOAuth2ConsentDeviceAuthorizationPOST(t *testing.T) {
