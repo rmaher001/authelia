@@ -34,13 +34,13 @@ vi.mock("@utils/Configuration", () => ({
     getLogoOverride: vi.fn(() => false),
 }));
 
-it("renders with default SVG logo", async () => {
+it("shows no user icon, language menu, account menu or vendor line", async () => {
     await act(async () => {
         render(<MinimalLayout />);
     });
 
-    expect(screen.getByTestId("user-svg")).toBeInTheDocument();
-    expect(screen.getByTestId("app-bar")).toBeInTheDocument();
+    expect(screen.queryByTestId("user-svg")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("app-bar")).not.toBeInTheDocument();
     expect(screen.getByTestId("privacy-policy")).toBeInTheDocument();
 });
 

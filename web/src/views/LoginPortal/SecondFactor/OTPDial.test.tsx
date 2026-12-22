@@ -33,9 +33,10 @@ it("renders OTP input with correct digit count", () => {
     expect(inputs()).toHaveLength(6);
 });
 
-it("renders timer icon in idle state", () => {
+it("shows only the digits in idle state", () => {
     render(<OTPDial passcode="" state={State.Idle} digits={6} period={30} onChange={vi.fn()} />);
-    expect(screen.getByTestId("timer-icon")).toBeInTheDocument();
+    expect(screen.queryByTestId("timer-icon")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("icon-context")).not.toBeInTheDocument();
 });
 
 it("renders success icon in success state", () => {

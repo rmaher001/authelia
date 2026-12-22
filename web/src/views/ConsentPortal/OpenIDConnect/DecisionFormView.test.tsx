@@ -1170,7 +1170,9 @@ describe("an implicit client asking for a fresh login", () => {
 
         await waitFor(() => expect(getWebAuthnResult).toHaveBeenCalledWith({ challenge: "c" }));
 
-        expect(screen.getByText("Confirm with your passkey")).toBeInTheDocument();
+        expect(mocks.layoutProps.current.title).toBe("Test Client");
+        expect(screen.getByTestId("spinner")).toBeInTheDocument();
+        expect(screen.queryByText("Confirm with your passkey")).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: /Deny/ })).not.toBeInTheDocument();
         expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
@@ -1383,23 +1385,25 @@ describe("an implicit client asking for a fresh login", () => {
         expect(getWebAuthnResult).not.toHaveBeenCalled();
     });
 
-    it("keeps the decision and then the password for an implicit client when no passkey is offered", async () => {
+    it("asks an implicit client's user for the password at once when no passkey is offered", async () => {
         vi.mocked(getConsentResponse).mockResolvedValue(implicitReask());
 
         mockPasskeyCeremony();
 
         renderPasskeyView({ ...userInfo, has_webauthn: false });
 
-        await screen.findByRole("button", { name: /Accept/ });
+        const password = await screen.findByLabelText("Password");
+
+        await waitFor(() => expect(password).toHaveFocus());
+        expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Use a password instead" })).not.toBeInTheDocument();
+        expect(mocks.layoutProps.current.title).toBe("Test Client");
 
         await new Promise((resolve) => setTimeout(resolve, 50));
 
         expect(getWebAuthnReauthenticateOptions).not.toHaveBeenCalled();
         expect(getWebAuthnResult).not.toHaveBeenCalled();
 
-        await acceptToReauthentication();
-
-        expect(screen.getByLabelText("Password")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: /Use your passkey/ })).not.toBeInTheDocument();
     });
 

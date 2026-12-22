@@ -2,9 +2,15 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 import AuthenticatedView from "@views/LoginPortal/AuthenticatedView/AuthenticatedView";
+
+const mocks = vi.hoisted(() => ({ navigate: vi.fn() }));
+
+vi.mock("@hooks/RouterNavigate", () => ({
+    useRouterNavigate: () => mocks.navigate,
+}));
 
 vi.mock("react-i18next", () => ({
     useTranslation: () => ({ t: (key: string) => key }),
@@ -26,15 +32,17 @@ vi.mock("@views/LoginPortal/Authenticated", () => ({
     default: () => <div data-testid="authenticated" />,
 }));
 
-it("renders with user display name in title", () => {
+it("shows only who is signed in, the settings and the log out", () => {
     render(<AuthenticatedView userInfo={{ display_name: "John", emails: [], groups: [], method: "totp" } as any} />);
-    expect(screen.getByTestId("minimal-layout")).toHaveAttribute("data-title", "Hi John");
+    expect(screen.getByTestId("minimal-layout")).toHaveAttribute("data-title", "John");
 });
 
-it("renders logout button and authenticated component", () => {
+it("offers settings and log out, without a card", () => {
     render(<AuthenticatedView userInfo={{ display_name: "Jane", emails: [], groups: [], method: "totp" } as any} />);
     expect(screen.getByTestId("logout-button")).toBeInTheDocument();
-    expect(screen.getByTestId("authenticated")).toBeInTheDocument();
+    expect(screen.queryByTestId("authenticated")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(mocks.navigate).toHaveBeenCalledWith("/settings");
 });
 
 it("gives the layout an identifier of its own rather than the one Authenticated carries", () => {

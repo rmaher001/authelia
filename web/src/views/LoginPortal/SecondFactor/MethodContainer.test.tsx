@@ -47,7 +47,9 @@ it("renders not registered state", () => {
             <div />
         </MethodContainer>,
     );
-    expect(screen.getByText("Register your first device by clicking on the link below")).toBeInTheDocument();
+    expect(screen.getByText("Register a device to finish signing in")).toBeInTheDocument();
+    expect(screen.queryByText(/two-factor authentication/)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading")).toHaveTextContent("Set up sign-in");
 });
 
 it("renders method state with children and explanation", () => {
@@ -88,9 +90,9 @@ it("renders register link and calls onRegisterClick when clicked", () => {
     expect(onRegisterClick).toHaveBeenCalledTimes(1);
 });
 
-it("renders manage devices link and calls onRegisterClick when clicked", () => {
+it("offers manage devices once signed in, not while asking for the factor", () => {
     const onRegisterClick = vi.fn();
-    render(
+    const { rerender } = render(
         <MethodContainer
             id="test"
             title="TOTP"
@@ -103,6 +105,23 @@ it("renders manage devices link and calls onRegisterClick when clicked", () => {
             <div />
         </MethodContainer>,
     );
+    expect(screen.queryByText("Manage devices")).not.toBeInTheDocument();
+
+    rerender(
+        <MethodContainer
+            id="test"
+            title="TOTP"
+            duoSelfEnrollment={false}
+            registered={true}
+            explanation=""
+            state={State.ALREADY_AUTHENTICATED}
+            onRegisterClick={onRegisterClick}
+        >
+            <div />
+        </MethodContainer>,
+    );
+    expect(screen.queryByText("TOTP")).not.toBeInTheDocument();
+
     const link = screen.getByText("Manage devices");
     expect(link).toBeInTheDocument();
     fireEvent.click(link);
@@ -255,5 +274,7 @@ it("renders the self enrollment prompt for push notifications", () => {
         </MethodContainer>,
     );
 
-    expect(screen.getByText("Register your first device by clicking on the link below")).toBeInTheDocument();
+    expect(screen.getByText("Register a device to finish signing in")).toBeInTheDocument();
+    expect(screen.queryByText(/two-factor authentication/)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading")).toHaveTextContent("Set up sign-in");
 });

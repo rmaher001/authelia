@@ -16,6 +16,8 @@
         @apply bg-background text-foreground;
         margin: 0;
         font-family:
+            system-ui,
+            -apple-system,
             "Roboto",
             "Helvetica",
             "Arial",

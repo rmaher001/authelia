@@ -14,7 +14,7 @@ function InputGroup({ className, ...props }: ComponentProps<"div">) {
             data-slot="input-group"
             role="group"
             className={cn(
-                "group/input-group relative flex w-full items-center rounded-md border border-input shadow-xs transition-[color,box-shadow] outline-none dark:bg-input/30",
+                "group/input-group relative flex w-full items-center rounded-xl border border-input bg-card transition-[color,box-shadow] outline-none",
                 "h-14 min-w-0",
 
                 // Variants based on alignment.

@@ -8,9 +8,7 @@ import { OTPField } from "@base-ui/react/otp-field";
 import { useTranslation } from "react-i18next";
 
 import SuccessIcon from "@components/SuccessIcon";
-import TimerIcon from "@components/TimerIcon";
 import { cn } from "@utils/Styles";
-import IconWithContext from "@views/LoginPortal/SecondFactor/IconWithContext";
 
 export interface Props {
     passcode: string;
@@ -37,14 +35,15 @@ const OTPDial = function (props: Props) {
         props.state === State.InProgress || props.state === State.Success || props.state === State.RateLimited;
 
     return (
-        <IconWithContext icon={<Icon state={props.state} period={props.period} />}>
+        <Fragment>
+            {props.state === State.Success ? <SuccessIcon /> : null}
             <span
                 id="otp-input"
                 className={cn(
-                    "mt-4 inline-block",
-                    "[&_input]:mx-1 [&_input]:box-border [&_input]:size-10 [&_input]:rounded-[5px] [&_input]:border [&_input]:border-black/30 [&_input]:text-center [&_input]:text-lg",
+                    "inline-flex max-w-full justify-center",
+                    "[&_input]:mx-1 [&_input]:box-border [&_input]:h-13 [&_input]:w-11 [&_input]:min-w-0 [&_input]:rounded-xl [&_input]:border [&_input]:border-input [&_input]:bg-card [&_input]:text-center [&_input]:text-2xl [&_input]:outline-none [&_input:focus]:border-primary [&_input:focus]:ring-2 [&_input:focus]:ring-primary/30",
                     "[&_input:disabled]:cursor-not-allowed [&_input:disabled]:opacity-50",
-                    props.state === State.Failure && "[&_input]:border-[rgba(255,2,2,0.95)]",
+                    props.state === State.Failure && "[&_input]:border-destructive",
                 )}
             >
                 <label htmlFor={fieldId} className="sr-only">
@@ -69,25 +68,8 @@ const OTPDial = function (props: Props) {
                     ))}
                 </OTPField.Root>
             </span>
-        </IconWithContext>
-    );
-};
-
-interface IconProps {
-    readonly state: State;
-    readonly period: number;
-}
-
-function Icon(props: IconProps) {
-    return (
-        <Fragment>
-            {props.state === State.Success ? (
-                <SuccessIcon />
-            ) : (
-                <TimerIcon backgroundColor="#000" color="#FFFFFF" width={64} height={64} period={props.period} />
-            )}
         </Fragment>
     );
-}
+};
 
 export default OTPDial;

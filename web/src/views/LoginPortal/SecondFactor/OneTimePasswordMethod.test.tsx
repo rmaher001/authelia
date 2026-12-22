@@ -112,7 +112,7 @@ afterEach(() => {
 describe("rendering", () => {
     it("renders method container with OTP dial when registered", () => {
         renderMethod();
-        expect(screen.getByTestId("method-container")).toHaveAttribute("data-title", "One-Time Password");
+        expect(screen.getByTestId("method-container")).toHaveAttribute("data-title", "Enter your code");
         expect(screen.getByTestId("otp-dial")).toBeInTheDocument();
         expect(screen.getByTestId("otp-dial")).toHaveAttribute("data-digits", "6");
         expect(screen.getByTestId("otp-dial")).toHaveAttribute("data-period", "30");

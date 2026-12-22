@@ -9,8 +9,6 @@ import { useTranslation } from "react-i18next";
 import { Route, Routes } from "react-router";
 
 import LogoutButton from "@components/LogoutButton";
-import SwitchUserButton from "@components/SwitchUserButton";
-import { Button } from "@components/UI/Button";
 import {
     SecondFactorPasswordSubRoute,
     SecondFactorPushSubRoute,
@@ -23,6 +21,7 @@ import { useLocalStorageMethodContext } from "@contexts/LocalStorageMethodContex
 import { useNotifications } from "@contexts/NotificationsContext";
 import { useFlowPresent } from "@hooks/Flow";
 import { useRouterNavigate } from "@hooks/RouterNavigate";
+import { useSignOut } from "@hooks/SignOut";
 import LoginLayout from "@layouts/LoginLayout";
 import { Configuration } from "@models/Configuration";
 import { SecondFactorMethod } from "@models/Methods";
@@ -51,6 +50,7 @@ const SecondFactorForm = function (props: Props) {
     const { t: translate } = useTranslation();
 
     const navigate = useRouterNavigate();
+    const doSignOut = useSignOut();
     const flowPresent = useFlowPresent();
     const { localStorageMethodAvailable, setLocalStorageMethod } = useLocalStorageMethodContext();
     const { createErrorNotification } = useNotifications();
@@ -82,14 +82,12 @@ const SecondFactorForm = function (props: Props) {
         }
     };
 
-    const showMethods = props.factorKnowledge && props.configuration.available_methods.size > 1;
+    const signedIn = props.authenticationLevel === AuthenticationLevel.TwoFactor;
+    const anyRegistered = props.userInfo.has_totp || props.userInfo.has_webauthn || props.userInfo.has_duo;
+    const showMethods = props.factorKnowledge && anyRegistered && props.configuration.available_methods.size > 1;
 
     return (
-        <LoginLayout
-            id={"second-factor-stage"}
-            title={`${translate("Hi")} ${props.userInfo.display_name}`}
-            userInfo={props.userInfo}
-        >
+        <LoginLayout id={"second-factor-stage"}>
             {showMethods ? (
                 <MethodSelectionDialog
                     open={methodSelectionOpen}
@@ -101,23 +99,6 @@ const SecondFactorForm = function (props: Props) {
             ) : null}
             <div className="flex flex-col items-center justify-center">
                 <div className="w-full">
-                    <LogoutButton />
-                    {flowPresent ? " | " : null}
-                    {flowPresent ? <SwitchUserButton /> : null}
-                    {showMethods ? " | " : null}
-                    {showMethods ? (
-                        <Button
-                            id={"methods-button"}
-                            variant={"ghost"}
-                            className="text-sm tracking-wide"
-                            color={"secondary"}
-                            onClick={handleMethodSelectionClick}
-                        >
-                            {translate("Methods")}
-                        </Button>
-                    ) : null}
-                </div>
-                <div className="my-4 min-w-[300px] rounded-[10px] border border-border p-8">
                     <Routes>
                         <Route
                             path={SecondFactorPasswordSubRoute}
@@ -176,6 +157,31 @@ const SecondFactorForm = function (props: Props) {
                             }
                         />
                     </Routes>
+                </div>
+                <div className="mt-6 flex flex-col items-center gap-1">
+                    {showMethods && !signedIn ? (
+                        <button
+                            id={"methods-button"}
+                            type={"button"}
+                            className="cursor-pointer py-2 text-base text-primary underline-offset-4 hover:underline disabled:opacity-50"
+                            onClick={handleMethodSelectionClick}
+                        >
+                            {translate("Use another method")}
+                        </button>
+                    ) : null}
+                    {signedIn ? (
+                        <LogoutButton />
+                    ) : (
+                        // Leaves a sign-in started as the wrong user; with a flow present, the flow is kept.
+                        <button
+                            id={"cancel-button"}
+                            type={"button"}
+                            className="cursor-pointer py-2 text-base text-muted-foreground underline-offset-4 hover:underline disabled:opacity-50"
+                            onClick={() => doSignOut(flowPresent)}
+                        >
+                            {translate("Cancel")}
+                        </button>
+                    )}
                 </div>
             </div>
         </LoginLayout>

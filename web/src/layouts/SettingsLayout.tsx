@@ -51,7 +51,7 @@ const SettingsLayout = function (props: Props) {
 
     return (
         <div className="flex">
-            <nav className="fixed top-0 z-50 w-full bg-primary text-primary-foreground">
+            <nav className="fixed top-0 z-50 w-full border-b border-border bg-card text-foreground">
                 <div className="flex items-center px-4 py-3">
                     <Button
                         id="settings-menu"
@@ -59,7 +59,7 @@ const SettingsLayout = function (props: Props) {
                         size="icon"
                         aria-label="open drawer"
                         onClick={handleToggleDrawer}
-                        className="mr-4 text-primary-foreground hover:bg-primary-foreground/10"
+                        className="mr-4 text-primary hover:bg-primary/10"
                     >
                         <Menu className="size-6" />
                     </Button>

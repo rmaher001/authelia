@@ -142,12 +142,12 @@ function DecisionFormView({ state, userInfo }: Props) {
     }, [passwordRef]);
 
     useEffect(() => {
-        if (step !== "authenticate" || (passkeyOffered && !passwordOpen)) return;
+        if ((step !== "authenticate" && !implicitReask) || (passkeyOffered && !passwordOpen)) return;
 
         const timeout = setTimeout(() => focusPassword(), 10);
 
         return () => clearTimeout(timeout);
-    }, [focusPassword, passkeyOffered, passwordOpen, step]);
+    }, [focusPassword, implicitReask, passkeyOffered, passwordOpen, step]);
 
     const navigateCompletion = useCallback(
         (decision: string) => {
@@ -403,7 +403,6 @@ function DecisionFormView({ state, userInfo }: Props) {
             }
 
             if (!accepted) {
-                setStep("authenticate");
                 setDirectPasskeyFailed(true);
             }
         })();
@@ -477,19 +476,13 @@ function DecisionFormView({ state, userInfo }: Props) {
         );
     }
 
+    const clientName = response.client_description || response.client_id;
+
     if (directPasskey) {
         return (
-            <LoginLayout
-                id={"openid-consent-passkey-stage"}
-                title={`${translate("Hi", { ns: "portal" })} ${userInfo.display_name}`}
-                maxWidth={"sm"}
-            >
-                <div className="flex w-full flex-col items-center gap-4">
-                    <PasskeyIcon />
-                    <p className="text-sm text-muted-foreground">
-                        {translate("Confirm with your passkey", { ns: "portal" })}
-                    </p>
-                    <Spinner data-testid={"spinner"} size={20} className="h-5 w-5" />
+            <LoginLayout id={"openid-consent-passkey-stage"} title={clientName}>
+                <div className="flex w-full justify-center">
+                    <Spinner data-testid={"spinner"} size={24} className="h-6 w-6" />
                 </div>
             </LoginLayout>
         );
@@ -507,14 +500,11 @@ function DecisionFormView({ state, userInfo }: Props) {
 
     // Nothing to consent to and the user is already known, so the fallback names what is being opened and asks for one
     // thing: the passkey, or, once chosen, the password.
-    if (directPasskeyFailed) {
+    if (implicitReask) {
         return (
-            <LoginLayout
-                id={"openid-consent-passkey-fallback-stage"}
-                title={response.client_description || response.client_id}
-            >
+            <LoginLayout id={"openid-consent-passkey-fallback-stage"} title={clientName}>
                 <form action={submitDecision} className="flex w-full flex-col gap-4">
-                    {passwordOpen ? (
+                    {passwordOpen || !passkeyOffered ? (
                         <>
                             {passwordField}
                             <DecisionFormButton
@@ -535,7 +525,7 @@ function DecisionFormView({ state, userInfo }: Props) {
                                 id={"openid-consent-use-password"}
                                 type={"button"}
                                 disabled={passkeyPending}
-                                className="cursor-pointer py-[13.5px] text-base text-foreground underline underline-offset-4"
+                                className="cursor-pointer py-2 text-base text-primary underline-offset-4 hover:underline disabled:opacity-50"
                                 onClick={() => setPasswordOpen(true)}
                             >
                                 {translate("Use a password instead", { ns: "portal" })}
