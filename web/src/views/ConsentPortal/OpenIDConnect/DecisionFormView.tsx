@@ -452,13 +452,7 @@ function DecisionFormView({ state, userInfo }: Props) {
 
                     break;
                 case DecisionCancel:
-                    // The fallback of a direct passkey re-ask has no decision step to return to: there is nothing to
-                    // consent to, so cancelling it denies the request and returns to the client.
-                    if (directPasskeyFailed) {
-                        await handleReject();
-                    } else {
-                        handleCancel();
-                    }
+                    handleCancel();
 
                     break;
                 default:
@@ -511,49 +505,31 @@ function DecisionFormView({ state, userInfo }: Props) {
         />
     );
 
-    const passwordButtons = (
-        <>
-            <DecisionFormButton
-                id={"openid-consent-authenticate"}
-                decision={DecisionAuthenticate}
-                disabled={passkeyPending}
-                color={"primary"}
-                tooltip={translate("You must reauthenticate to be able to give consent")}
-            >
-                {translate("Submit", { ns: "settings" })}
-            </DecisionFormButton>
-            <DecisionFormButton
-                id={"openid-consent-cancel"}
-                decision={DecisionCancel}
-                disabled={passkeyPending}
-                color={"secondary"}
-                variant={"outline"}
-                formNoValidate
-                tooltip={translate("Return to the consent request")}
-            >
-                {translate("Cancel", { ns: "portal" })}
-            </DecisionFormButton>
-        </>
-    );
-
+    // Nothing to consent to and the user is already known, so the fallback names what is being opened and asks for one
+    // thing: the passkey, or, once chosen, the password.
     if (directPasskeyFailed) {
         return (
             <LoginLayout
                 id={"openid-consent-passkey-fallback-stage"}
-                title={`${translate("Hi", { ns: "portal" })} ${userInfo.display_name}`}
-                maxWidth={"sm"}
+                title={response.client_description || response.client_id}
             >
                 <form action={submitDecision} className="flex w-full flex-col gap-4">
-                    <DecisionFormPasskeyButton active={passkeyPending} onClick={handlePasskeyClick}>
-                        {translate("Use your passkey", { ns: "portal" })}
-                    </DecisionFormPasskeyButton>
                     {passwordOpen ? (
                         <>
                             {passwordField}
-                            <div className="grid grid-cols-2 gap-2">{passwordButtons}</div>
+                            <DecisionFormButton
+                                id={"openid-consent-authenticate"}
+                                decision={DecisionAuthenticate}
+                                color={"primary"}
+                            >
+                                {translate("Sign in", { ns: "portal" })}
+                            </DecisionFormButton>
                         </>
                     ) : (
                         <>
+                            <DecisionFormPasskeyButton active={passkeyPending} onClick={handlePasskeyClick}>
+                                {translate("Use your passkey", { ns: "portal" })}
+                            </DecisionFormPasskeyButton>
                             {failure ? <FieldError>{failure}</FieldError> : null}
                             <button
                                 id={"openid-consent-use-password"}
@@ -633,7 +609,28 @@ function DecisionFormView({ state, userInfo }: Props) {
                         )}
                         <div className="grid grid-cols-2 gap-2">
                             {authenticating ? (
-                                passwordButtons
+                                <>
+                                    <DecisionFormButton
+                                        id={"openid-consent-authenticate"}
+                                        decision={DecisionAuthenticate}
+                                        disabled={passkeyPending}
+                                        color={"primary"}
+                                        tooltip={translate("You must reauthenticate to be able to give consent")}
+                                    >
+                                        {translate("Submit", { ns: "settings" })}
+                                    </DecisionFormButton>
+                                    <DecisionFormButton
+                                        id={"openid-consent-cancel"}
+                                        decision={DecisionCancel}
+                                        disabled={passkeyPending}
+                                        color={"secondary"}
+                                        variant={"outline"}
+                                        formNoValidate
+                                        tooltip={translate("Return to the consent request")}
+                                    >
+                                        {translate("Cancel", { ns: "portal" })}
+                                    </DecisionFormButton>
+                                </>
                             ) : (
                                 <>
                                     <DecisionFormButton
@@ -703,7 +700,7 @@ interface DecisionFormButtonProps {
     disabled?: boolean;
     formNoValidate?: boolean;
     id: string;
-    tooltip: string;
+    tooltip?: string;
 }
 
 function DecisionFormButton({
@@ -720,29 +717,29 @@ function DecisionFormButton({
 
     const active = pending && data?.get(FieldDecision) === decision;
 
+    const button = (
+        <Button
+            id={id}
+            type={"submit"}
+            name={FieldDecision}
+            value={decision}
+            formNoValidate={formNoValidate}
+            className="w-full"
+            disabled={disabled || pending}
+            variant={variant}
+            color={color}
+        >
+            {children}
+            {active ? <Spinner data-testid={"spinner"} size={20} className="ml-2 h-5 w-5" /> : null}
+        </Button>
+    );
+
+    if (!tooltip) return button;
+
     return (
         <TooltipProvider>
             <Tooltip>
-                <TooltipTrigger
-                    render={
-                        <span>
-                            <Button
-                                id={id}
-                                type={"submit"}
-                                name={FieldDecision}
-                                value={decision}
-                                formNoValidate={formNoValidate}
-                                className="w-full"
-                                disabled={disabled || pending}
-                                variant={variant}
-                                color={color}
-                            >
-                                {children}
-                                {active ? <Spinner data-testid={"spinner"} size={20} className="ml-2 h-5 w-5" /> : null}
-                            </Button>
-                        </span>
-                    }
-                />
+                <TooltipTrigger render={<span>{button}</span>} />
                 <TooltipContent sideOffset={8}>{tooltip}</TooltipContent>
             </Tooltip>
         </TooltipProvider>
