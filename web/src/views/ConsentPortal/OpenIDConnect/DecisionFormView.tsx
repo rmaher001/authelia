@@ -13,6 +13,7 @@ import PasskeyIcon from "@components/PasskeyIcon";
 import SwitchUserButton from "@components/SwitchUserButton";
 import { Button, ButtonColor } from "@components/UI/Button";
 import { Card } from "@components/UI/Card";
+import { FieldError } from "@components/UI/Field";
 import { Separator } from "@components/UI/Separator";
 import { Spinner } from "@components/UI/Spinner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@components/UI/Tooltip";
@@ -89,6 +90,7 @@ function DecisionFormView({ state, userInfo }: Props) {
     const [passkeyPending, setPasskeyPending] = useState(false);
     const [implicitReask, setImplicitReask] = useState(false);
     const [directPasskeyFailed, setDirectPasskeyFailed] = useState(false);
+    const [passwordOpen, setPasswordOpen] = useState(false);
 
     const loginChannel = useMemo(() => new BroadcastChannel<boolean>("login"), []);
 
@@ -98,8 +100,8 @@ function DecisionFormView({ state, userInfo }: Props) {
 
     // A re-ask for an implicit client has nothing to consent to, so when the passkey is offered the ceremony starts as
     // soon as the consent is loaded, with no decision and no prompt. If the browser refuses to start it without a user
-    // gesture, or it fails or is cancelled, the prompt with the passkey button and the password takes its place, and
-    // the ceremony is not started again by itself. The server accepts exactly what it accepts from the button.
+    // gesture, or it fails or is cancelled, the passkey button takes its place, with the password behind a link, and the
+    // ceremony is not started again by itself. The server accepts exactly what it accepts from the button.
     const directPasskey = implicitReask && passkeyOffered && !directPasskeyFailed;
 
     const passwordRef = useRef<HTMLInputElement | null>(null);
@@ -140,12 +142,12 @@ function DecisionFormView({ state, userInfo }: Props) {
     }, [passwordRef]);
 
     useEffect(() => {
-        if (step !== "authenticate" || passkeyOffered) return;
+        if (step !== "authenticate" || (passkeyOffered && !passwordOpen)) return;
 
         const timeout = setTimeout(() => focusPassword(), 10);
 
         return () => clearTimeout(timeout);
-    }, [focusPassword, passkeyOffered, step]);
+    }, [focusPassword, passkeyOffered, passwordOpen, step]);
 
     const navigateCompletion = useCallback(
         (decision: string) => {
@@ -308,6 +310,12 @@ function DecisionFormView({ state, userInfo }: Props) {
 
         const result = await getWebAuthnResult(options);
 
+        // The fallback of an implicit re-ask already says all there is to say about a ceremony the browser did not start
+        // or the user cancelled: the passkey button. The browser does not tell the two apart.
+        if (implicitReask && result.result === AssertionResult.FailureUserConsent) {
+            return false;
+        }
+
         if (result.result !== AssertionResult.Success || result.response == null) {
             setFailure(
                 translate(
@@ -358,7 +366,7 @@ function DecisionFormView({ state, userInfo }: Props) {
         }
 
         return await submitAcceptance();
-    }, [flow, flowID, loginChannel, subflow, submitAcceptance, translate, userCode]);
+    }, [flow, flowID, implicitReask, loginChannel, subflow, submitAcceptance, translate, userCode]);
 
     // The passkey button is not a submit button: implicit submission (Enter in the password field, or a password
     // manager submitting) always uses the form's first submit button, which must stay the password's Submit.
@@ -493,6 +501,76 @@ function DecisionFormView({ state, userInfo }: Props) {
         );
     }
 
+    const passwordField = (
+        <DecisionFormReauthenticationField
+            ref={passwordRef}
+            value={password}
+            error={errorPassword}
+            failure={failure}
+            onChange={handlePasswordChange}
+        />
+    );
+
+    const passwordButtons = (
+        <>
+            <DecisionFormButton
+                id={"openid-consent-authenticate"}
+                decision={DecisionAuthenticate}
+                disabled={passkeyPending}
+                color={"primary"}
+                tooltip={translate("You must reauthenticate to be able to give consent")}
+            >
+                {translate("Submit", { ns: "settings" })}
+            </DecisionFormButton>
+            <DecisionFormButton
+                id={"openid-consent-cancel"}
+                decision={DecisionCancel}
+                disabled={passkeyPending}
+                color={"secondary"}
+                variant={"outline"}
+                formNoValidate
+                tooltip={translate("Return to the consent request")}
+            >
+                {translate("Cancel", { ns: "portal" })}
+            </DecisionFormButton>
+        </>
+    );
+
+    if (directPasskeyFailed) {
+        return (
+            <LoginLayout
+                id={"openid-consent-passkey-fallback-stage"}
+                title={`${translate("Hi", { ns: "portal" })} ${userInfo.display_name}`}
+                maxWidth={"sm"}
+            >
+                <form action={submitDecision} className="flex w-full flex-col gap-4">
+                    <DecisionFormPasskeyButton active={passkeyPending} onClick={handlePasskeyClick}>
+                        {translate("Use your passkey", { ns: "portal" })}
+                    </DecisionFormPasskeyButton>
+                    {passwordOpen ? (
+                        <>
+                            {passwordField}
+                            <div className="grid grid-cols-2 gap-2">{passwordButtons}</div>
+                        </>
+                    ) : (
+                        <>
+                            {failure ? <FieldError>{failure}</FieldError> : null}
+                            <button
+                                id={"openid-consent-use-password"}
+                                type={"button"}
+                                disabled={passkeyPending}
+                                className="cursor-pointer py-[13.5px] text-base text-foreground underline underline-offset-4"
+                                onClick={() => setPasswordOpen(true)}
+                            >
+                                {translate("Use a password instead", { ns: "portal" })}
+                            </button>
+                        </>
+                    )}
+                </form>
+            </LoginLayout>
+        );
+    }
+
     const authenticating = step === "authenticate";
 
     return (
@@ -544,13 +622,7 @@ function DecisionFormView({ state, userInfo }: Props) {
                                         </div>
                                     </>
                                 ) : null}
-                                <DecisionFormReauthenticationField
-                                    ref={passwordRef}
-                                    value={password}
-                                    error={errorPassword}
-                                    failure={failure}
-                                    onChange={handlePasswordChange}
-                                />
+                                {passwordField}
                             </Card>
                         ) : (
                             <DecisionFormPreConfiguration
@@ -561,28 +633,7 @@ function DecisionFormView({ state, userInfo }: Props) {
                         )}
                         <div className="grid grid-cols-2 gap-2">
                             {authenticating ? (
-                                <>
-                                    <DecisionFormButton
-                                        id={"openid-consent-authenticate"}
-                                        decision={DecisionAuthenticate}
-                                        disabled={passkeyPending}
-                                        color={"primary"}
-                                        tooltip={translate("You must reauthenticate to be able to give consent")}
-                                    >
-                                        {translate("Submit", { ns: "settings" })}
-                                    </DecisionFormButton>
-                                    <DecisionFormButton
-                                        id={"openid-consent-cancel"}
-                                        decision={DecisionCancel}
-                                        disabled={passkeyPending}
-                                        color={"secondary"}
-                                        variant={"outline"}
-                                        formNoValidate
-                                        tooltip={translate("Return to the consent request")}
-                                    >
-                                        {translate("Cancel", { ns: "portal" })}
-                                    </DecisionFormButton>
-                                </>
+                                passwordButtons
                             ) : (
                                 <>
                                     <DecisionFormButton

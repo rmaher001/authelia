@@ -1197,7 +1197,15 @@ describe("an implicit client asking for a fresh login", () => {
         expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
     });
 
-    it("falls back to the passkey button and the password, without retrying, when the browser refuses", async () => {
+    const openPassword = async () => {
+        const link = await screen.findByRole("button", { name: "Use a password instead" });
+
+        await act(async () => {
+            fireEvent.click(link);
+        });
+    };
+
+    it("falls back to the passkey button and a password link only, without retrying, when the browser refuses", async () => {
         vi.mocked(getPasskeyLogin).mockReturnValue(true);
         vi.mocked(getConsentResponse).mockResolvedValue(implicitReask());
 
@@ -1208,10 +1216,15 @@ describe("an implicit client asking for a fresh login", () => {
 
         await screen.findByRole("button", { name: /Use your passkey/ });
 
-        expect(screen.getByLabelText("Password")).toBeEnabled();
-        expect(screen.getByRole("button", { name: /Submit/ })).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: /Deny/ })).not.toBeInTheDocument();
+        expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+            "Use your passkey",
+            "Use a password instead",
+        ]);
+        expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByText("test-client")).not.toBeInTheDocument();
+        expect(mocks.layoutProps.current.title).toBe("Hi Test User");
+        expect(mocks.layoutProps.current.subtitle).toBeUndefined();
         expect(screen.queryByText("Confirm with your passkey")).not.toBeInTheDocument();
 
         await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1221,7 +1234,60 @@ describe("an implicit client asking for a fresh login", () => {
         expect(postConsentResponseAccept).not.toHaveBeenCalled();
     });
 
-    it("falls back to the passkey button and the password when the ceremony throws", async () => {
+    it("opens the password from the fallback, focuses it and accepts with it", async () => {
+        vi.mocked(getPasskeyLogin).mockReturnValue(true);
+        vi.mocked(getConsentResponse)
+            .mockResolvedValueOnce(implicitReask())
+            .mockResolvedValueOnce(implicitReask({ require_login: false }));
+
+        mockPasskeyCeremony();
+        vi.mocked(getWebAuthnResult).mockResolvedValue({ result: AssertionResult.FailureUserConsent });
+        vi.mocked(postFirstFactorReauthenticate).mockResolvedValue({} as any);
+
+        renderPasskeyView();
+
+        await openPassword();
+
+        expect(screen.queryByRole("button", { name: "Use a password instead" })).not.toBeInTheDocument();
+        expect(screen.queryByText("test-client")).not.toBeInTheDocument();
+
+        const password = screen.getByLabelText("Password");
+
+        await waitFor(() => expect(password).toHaveFocus());
+
+        fireEvent.change(password, { target: { value: "secret" } });
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole("button", { name: /Submit/ }));
+        });
+
+        await waitFor(() => expect(mocks.redirect).toHaveBeenCalledWith("https://app.example.com/callback"));
+
+        expect(postFirstFactorReauthenticate).toHaveBeenCalledTimes(1);
+        expect(getWebAuthnResult).toHaveBeenCalledTimes(1);
+    });
+
+    it("stays quiet when the passkey is cancelled again by hand", async () => {
+        vi.mocked(getPasskeyLogin).mockReturnValue(true);
+        vi.mocked(getConsentResponse).mockResolvedValue(implicitReask());
+
+        mockPasskeyCeremony();
+        vi.mocked(getWebAuthnResult).mockResolvedValue({ result: AssertionResult.FailureUserConsent });
+
+        renderPasskeyView();
+
+        const button = await screen.findByRole("button", { name: /Use your passkey/ });
+
+        await act(async () => {
+            fireEvent.click(button);
+        });
+
+        expect(getWebAuthnResult).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /Use your passkey/ })).toBeEnabled();
+    });
+
+    it("falls back to the passkey button and the password link when the ceremony throws", async () => {
         vi.mocked(getPasskeyLogin).mockReturnValue(true);
         vi.mocked(getConsentResponse).mockResolvedValue(implicitReask());
 
@@ -1232,7 +1298,7 @@ describe("an implicit client asking for a fresh login", () => {
 
         await screen.findByRole("button", { name: /Use your passkey/ });
 
-        expect(screen.getByLabelText("Password")).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Use a password instead" })).toBeEnabled();
         expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
 
         await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1331,8 +1397,12 @@ describe("an implicit client asking for a fresh login", () => {
         expect(getConsentResponse).toHaveBeenCalledTimes(2);
         expect(postConsentResponseAccept).not.toHaveBeenCalled();
         expect(screen.getByRole("alert")).toHaveTextContent("Failed to confirm your identity");
-        expect(screen.getByLabelText("Password")).toBeEnabled();
         expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
+
+        await openPassword();
+
+        expect(screen.getByLabelText("Password")).toBeEnabled();
+        expect(screen.getAllByRole("alert")).toHaveLength(1);
 
         await new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -1364,6 +1434,8 @@ describe("an implicit client asking for a fresh login", () => {
         vi.mocked(getWebAuthnResult).mockResolvedValue({ result: AssertionResult.FailureUserConsent });
 
         renderPasskeyView();
+
+        await openPassword();
 
         const cancel = await screen.findByRole("button", { name: /Cancel/ });
 
