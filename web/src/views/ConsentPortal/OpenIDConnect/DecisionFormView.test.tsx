@@ -1287,6 +1287,20 @@ describe("an implicit client asking for a fresh login", () => {
         expect(screen.getByRole("button", { name: /Use your passkey/ })).toBeEnabled();
     });
 
+    it("still shows a ceremony failure that is not a cancellation", async () => {
+        vi.mocked(getPasskeyLogin).mockReturnValue(true);
+        vi.mocked(getConsentResponse).mockResolvedValue(implicitReask());
+
+        mockPasskeyCeremony();
+        vi.mocked(getWebAuthnResult).mockResolvedValue({ result: AssertionResult.FailureUnknownSecurity });
+
+        renderPasskeyView();
+
+        await screen.findByRole("button", { name: /Use your passkey/ });
+
+        expect(screen.getByRole("alert")).not.toBeEmptyDOMElement();
+    });
+
     it("falls back to the passkey button and the password link when the ceremony throws", async () => {
         vi.mocked(getPasskeyLogin).mockReturnValue(true);
         vi.mocked(getConsentResponse).mockResolvedValue(implicitReask());
