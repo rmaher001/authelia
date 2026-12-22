@@ -1210,6 +1210,27 @@ describe("an implicit client asking for a fresh login", () => {
         });
     };
 
+    it("asks for the passkey only once the page has the focus, as Safari refuses it silently before", async () => {
+        const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+
+        vi.mocked(getPasskeyLogin).mockReturnValue(true);
+        vi.mocked(getConsentResponse)
+            .mockResolvedValueOnce(implicitReask())
+            .mockResolvedValueOnce(implicitReask({ require_login: false }));
+        mockPasskeyCeremony();
+
+        renderPasskeyView();
+
+        await screen.findByTestId("spinner");
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        expect(getWebAuthnResult).not.toHaveBeenCalled();
+
+        hasFocus.mockReturnValue(true);
+        await waitFor(() => expect(mocks.redirect).toHaveBeenCalledWith("https://app.example.com/callback"));
+        expect(getWebAuthnResult).toHaveBeenCalledTimes(1);
+        hasFocus.mockRestore();
+    });
+
     it("falls back to the passkey button and a password link only, without retrying, when the browser refuses", async () => {
         vi.mocked(getPasskeyLogin).mockReturnValue(true);
         vi.mocked(getConsentResponse).mockResolvedValue(implicitReask());

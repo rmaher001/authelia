@@ -49,6 +49,7 @@ import {
     postWebAuthnReauthenticateResponse,
 } from "@services/WebAuthn";
 import { getPasskeyLogin } from "@utils/Configuration";
+import { waitForDocumentFocus } from "@utils/DocumentFocus";
 import DecisionFormPreConfiguration from "@views/ConsentPortal/OpenIDConnect/DecisionFormPreConfiguration";
 import DecisionFormReauthentication, {
     Props as ReauthenticationProps,
@@ -62,6 +63,8 @@ const DecisionAccept = "accept";
 const DecisionDeny = "deny";
 const DecisionAuthenticate = "authenticate";
 const DecisionCancel = "cancel";
+
+const DirectPasskeyFocusTimeout = 3000;
 
 type Step = "authenticate" | "decision";
 
@@ -412,6 +415,10 @@ function DecisionFormView({ state, userInfo }: Props) {
             let accepted = false;
 
             try {
+                // Safari refuses a passkey request from a page without the focus, and shows nothing: a link tapped in
+                // another app loads this page while Safari is still coming to the front.
+                await waitForDocumentFocus(DirectPasskeyFocusTimeout);
+
                 accepted = await handlePasskey();
             } catch (err) {
                 console.error(err);
