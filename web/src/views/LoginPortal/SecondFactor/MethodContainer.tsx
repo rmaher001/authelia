@@ -73,7 +73,7 @@ const DefaultMethodContainer = function (props: Props) {
             {props.onSelectClick && props.registered ? (
                 <button
                     id={"selection-link"}
-                    className="cursor-pointer py-2 text-base text-primary underline-offset-4 hover:underline disabled:opacity-50"
+                    className="cursor-pointer py-2 text-base text-link underline-offset-4 hover:underline disabled:opacity-50"
                     onClick={props.onSelectClick}
                 >
                     {translate("Select a Device")}
@@ -127,7 +127,7 @@ function MethodContainer(props: MethodContainerProps) {
     return (
         <Fragment>
             {props.explanation ? <p className="text-muted-foreground">{props.explanation}</p> : null}
-            <div>{props.children}</div>
+            <div className="w-full">{props.children}</div>
         </Fragment>
     );
 }

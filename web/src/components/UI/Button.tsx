@@ -42,14 +42,14 @@ const colorClasses: Record<ButtonColor, { default: string; ghost: string; outlin
             "border-input bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
     },
     destructive: {
-        default: "bg-destructive text-white hover:bg-destructive/70",
+        default: "bg-destructive text-white hover:bg-destructive/70 dark:bg-[#d70015]",
         ghost: "text-destructive hover:bg-destructive/10",
         outline: "border-destructive text-destructive hover:bg-destructive/10",
     },
     primary: {
         default: "bg-primary text-primary-foreground hover:bg-primary/85",
-        ghost: "text-primary hover:bg-primary/10",
-        outline: "border-primary text-primary hover:bg-primary/10",
+        ghost: "text-link hover:bg-primary/10",
+        outline: "border-link text-link hover:bg-primary/10",
     },
     secondary: {
         default: "bg-secondary text-secondary-foreground hover:bg-secondary/70",

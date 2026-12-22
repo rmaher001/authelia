@@ -220,7 +220,7 @@ const OneTimePasswordPanel = function (props: Props) {
             <Card id={"one-time-password-panel"} data-loading={props.config === undefined ? "true" : "false"}>
                 <CardContent className="grid grid-cols-12 gap-4 p-4">
                     <div className="col-span-12">
-                        <h5 className="text-xl font-semibold">{translate("One-Time Password")}</h5>
+                        <h5 className="text-xl font-semibold">{translate("Authenticator codes")}</h5>
                     </div>
                     <div className="col-span-12">
                         <TooltipProvider>

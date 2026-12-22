@@ -82,6 +82,10 @@ vi.mock("@components/SwitchUserButton", () => ({
     default: () => <button data-testid="switch-user-button">Switch User</button>,
 }));
 
+vi.mock("@views/LoginPortal/AuthenticatedView/AuthenticatedView", () => ({
+    default: (props: any) => <div data-testid="authenticated-view">{props.userInfo.display_name}</div>,
+}));
+
 vi.mock("@views/LoginPortal/SecondFactor/MethodSelectionDialog", () => ({
     default: (props: any) => (
         <div
@@ -225,11 +229,11 @@ describe("rendering", () => {
         expect(screen.queryByTestId("switch-user-button")).not.toBeInTheDocument();
     });
 
-    it("offers log out, not cancel, once signed in", () => {
-        renderForm({ authenticationLevel: AuthenticationLevel.TwoFactor });
-        expect(screen.getByTestId("logout-button")).toBeInTheDocument();
+    it.each(["/totp", "/webauthn", "/push", "/password"])("shows the signed-in page on %s once signed in", (route) => {
+        renderForm({ authenticationLevel: AuthenticationLevel.TwoFactor, factorKnowledge: false }, route);
+        expect(screen.getByTestId("authenticated-view")).toHaveTextContent("John");
+        expect(screen.queryByTestId("login-layout")).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
-        expect(screen.queryByTestId("switch-user-button")).not.toBeInTheDocument();
     });
 
     it("tells the dialog whether the browser supports WebAuthn", () => {

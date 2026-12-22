@@ -106,7 +106,7 @@ afterEach(() => {
 describe("rendering", () => {
     it("renders panel with title and add button", () => {
         renderPanel({ config: undefined });
-        expect(screen.getByText("One-Time Password")).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Authenticator codes" })).toBeInTheDocument();
         expect(screen.getByText("Add")).toBeInTheDocument();
     });
 

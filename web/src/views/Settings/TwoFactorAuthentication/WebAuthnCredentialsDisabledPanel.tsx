@@ -13,7 +13,7 @@ const WebAuthnCredentialsDisabledPanel = function () {
         <Card>
             <CardContent className="grid grid-cols-12 gap-4 p-4">
                 <div className="col-span-12">
-                    <h5 className="text-xl font-semibold">{translate("WebAuthn Credentials")}</h5>
+                    <h5 className="text-xl font-semibold">{translate("Passkeys")}</h5>
                 </div>
                 <div className="col-span-12 text-center">
                     <h6 className="text-lg text-muted-foreground">

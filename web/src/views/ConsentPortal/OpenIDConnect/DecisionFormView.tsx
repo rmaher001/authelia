@@ -259,7 +259,12 @@ function DecisionFormView({ state, userInfo }: Props) {
         } catch (err) {
             console.error(err);
 
-            fail(translate("Incorrect password", { ns: "portal" }));
+            // The fallback shows no user, so a wrong password says whose is expected.
+            fail(
+                implicitReask
+                    ? translate("Incorrect password for {{user}}", { ns: "portal", user: userInfo?.display_name })
+                    : translate("Incorrect password", { ns: "portal" }),
+            );
 
             return;
         }
@@ -275,7 +280,19 @@ function DecisionFormView({ state, userInfo }: Props) {
         }
 
         await submitAcceptance();
-    }, [flow, flowID, focusPassword, loginChannel, password, subflow, submitAcceptance, translate, userCode]);
+    }, [
+        flow,
+        flowID,
+        focusPassword,
+        implicitReask,
+        loginChannel,
+        password,
+        subflow,
+        submitAcceptance,
+        translate,
+        userCode,
+        userInfo?.display_name,
+    ]);
 
     // Returns true when the passkey re-authenticated the user and the acceptance was submitted.
     const handlePasskey = useCallback(async (): Promise<boolean> => {
@@ -525,7 +542,7 @@ function DecisionFormView({ state, userInfo }: Props) {
                                 id={"openid-consent-use-password"}
                                 type={"button"}
                                 disabled={passkeyPending}
-                                className="cursor-pointer py-2 text-base text-primary underline-offset-4 hover:underline disabled:opacity-50"
+                                className="cursor-pointer py-2 text-base text-link underline-offset-4 hover:underline disabled:opacity-50"
                                 onClick={() => setPasswordOpen(true)}
                             >
                                 {translate("Use a password instead", { ns: "portal" })}

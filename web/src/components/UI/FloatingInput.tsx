@@ -61,7 +61,7 @@ function FloatingInput({
                     "pointer-events-none absolute left-3 transition-all duration-200",
                     "text-muted-foreground",
                     isFloating ? "top-1 text-xs" : "top-1/2 -translate-y-1/2 text-base",
-                    focused && !error && "text-primary",
+                    focused && !error && "text-link",
                     error && "text-destructive",
                 )}
             >

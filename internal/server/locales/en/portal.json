@@ -32,6 +32,7 @@
 	"Hi": "Hi",
 	"Home": "Home",
 	"Incorrect password": "Incorrect password",
+	"Incorrect password for {{user}}": "Incorrect password for {{user}}",
 	"Incorrect username or password": "Incorrect username or password",
 	"Language": "Language",
 	"Loading": "Loading",

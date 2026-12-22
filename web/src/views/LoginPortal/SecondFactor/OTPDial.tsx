@@ -40,8 +40,8 @@ const OTPDial = function (props: Props) {
             <span
                 id="otp-input"
                 className={cn(
-                    "inline-flex max-w-full justify-center",
-                    "[&_input]:mx-1 [&_input]:box-border [&_input]:h-13 [&_input]:w-11 [&_input]:min-w-0 [&_input]:rounded-xl [&_input]:border [&_input]:border-input [&_input]:bg-card [&_input]:text-center [&_input]:text-2xl [&_input]:outline-none [&_input:focus]:border-primary [&_input:focus]:ring-2 [&_input:focus]:ring-primary/30",
+                    "block w-full",
+                    "[&_input]:box-border [&_input]:h-13 [&_input]:rounded-xl [&_input]:border [&_input]:border-input [&_input]:bg-card [&_input]:text-center [&_input]:text-2xl [&_input]:outline-none [&_input:focus]:border-primary [&_input:focus]:ring-2 [&_input:focus]:ring-primary/30",
                     "[&_input:disabled]:cursor-not-allowed [&_input:disabled]:opacity-50",
                     props.state === State.Failure && "[&_input]:border-destructive",
                 )}
@@ -58,11 +58,13 @@ const OTPDial = function (props: Props) {
                     validationType="numeric"
                     inputMode="numeric"
                     autoComplete="one-time-code"
+                    className="flex w-full justify-center gap-2"
                 >
                     {Array.from({ length: props.digits }, (_item, index) => (
                         <OTPField.Input
                             key={index}
                             autoFocus={index === 0}
+                            className="w-11 max-w-11 min-w-0 flex-1"
                             aria-invalid={props.state === State.Failure}
                         />
                     ))}

@@ -33,6 +33,12 @@ it("renders OTP input with correct digit count", () => {
     expect(inputs()).toHaveLength(6);
 });
 
+it("keeps the digits on one row by sharing the width", () => {
+    render(<OTPDial passcode="" state={State.Idle} digits={6} period={30} onChange={vi.fn()} />);
+    expect(inputs()[0].parentElement).toHaveClass("flex", "w-full");
+    expect(inputs().every((el) => el.classList.contains("min-w-0") && el.classList.contains("flex-1"))).toBe(true);
+});
+
 it("shows only the digits in idle state", () => {
     render(<OTPDial passcode="" state={State.Idle} digits={6} period={30} onChange={vi.fn()} />);
     expect(screen.queryByTestId("timer-icon")).not.toBeInTheDocument();

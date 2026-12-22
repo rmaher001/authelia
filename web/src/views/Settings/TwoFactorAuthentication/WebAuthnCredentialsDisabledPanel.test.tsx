@@ -12,5 +12,5 @@ vi.mock("react-i18next", () => ({
 
 it("renders the disabled message", () => {
     render(<WebAuthnCredentialsDisabledPanel />);
-    expect(screen.getByText("WebAuthn Credentials")).toBeInTheDocument();
+    expect(screen.getByText("Passkeys")).toBeInTheDocument();
 });
