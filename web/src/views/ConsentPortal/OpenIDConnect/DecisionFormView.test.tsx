@@ -1223,7 +1223,7 @@ describe("an implicit client asking for a fresh login", () => {
         expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
         expect(screen.queryByText("test-client")).not.toBeInTheDocument();
-        expect(mocks.layoutProps.current.title).toBe("Hi Test User");
+        expect(mocks.layoutProps.current.title).toBe("Test Client");
         expect(mocks.layoutProps.current.subtitle).toBeUndefined();
         expect(screen.queryByText("Confirm with your passkey")).not.toBeInTheDocument();
 
@@ -1248,7 +1248,13 @@ describe("an implicit client asking for a fresh login", () => {
 
         await openPassword();
 
-        expect(screen.queryByRole("button", { name: "Use a password instead" })).not.toBeInTheDocument();
+        // Only what is being opened, the password and one button.
+        expect(mocks.layoutProps.current.title).toBe("Test Client");
+        expect(mocks.layoutProps.current.subtitle).toBeUndefined();
+        expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
+            "Toggle password visibility",
+            "Sign in",
+        ]);
         expect(screen.queryByText("test-client")).not.toBeInTheDocument();
 
         const password = screen.getByLabelText("Password");
@@ -1258,7 +1264,7 @@ describe("an implicit client asking for a fresh login", () => {
         fireEvent.change(password, { target: { value: "secret" } });
 
         await act(async () => {
-            fireEvent.click(screen.getByRole("button", { name: /Submit/ }));
+            fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
         });
 
         await waitFor(() => expect(mocks.redirect).toHaveBeenCalledWith("https://app.example.com/callback"));
@@ -1440,27 +1446,28 @@ describe("an implicit client asking for a fresh login", () => {
         expect(mocks.redirect).not.toHaveBeenCalled();
     });
 
-    it("denies and returns to the client when the fallback is cancelled", async () => {
+    it("reports a wrong password in the fallback without accepting, and names an undescribed client by its id", async () => {
         vi.mocked(getPasskeyLogin).mockReturnValue(true);
-        vi.mocked(getConsentResponse).mockResolvedValue(implicitReask());
+        vi.mocked(getConsentResponse).mockResolvedValue(implicitReask({ client_description: "" }));
 
         mockPasskeyCeremony();
         vi.mocked(getWebAuthnResult).mockResolvedValue({ result: AssertionResult.FailureUserConsent });
+        vi.mocked(postFirstFactorReauthenticate).mockRejectedValue(new Error("401"));
 
         renderPasskeyView();
 
         await openPassword();
 
-        const cancel = await screen.findByRole("button", { name: /Cancel/ });
+        expect(mocks.layoutProps.current.title).toBe("test-client");
+
+        fireEvent.change(screen.getByLabelText("Password"), { target: { value: "wrong" } });
 
         await act(async () => {
-            fireEvent.click(cancel);
+            fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
         });
 
-        await waitFor(() => expect(mocks.redirect).toHaveBeenCalledWith("https://app.example.com/denied"));
-
-        expect(postConsentResponseReject).toHaveBeenCalledWith("test-client", "flow-1", null, null);
+        expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect password");
+        expect(screen.getByLabelText("Password")).toHaveValue("");
         expect(postConsentResponseAccept).not.toHaveBeenCalled();
-        expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
     });
 });
