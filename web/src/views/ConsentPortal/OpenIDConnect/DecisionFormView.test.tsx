@@ -32,7 +32,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("react-i18next", () => ({
-    useTranslation: () => ({ t: (key: string) => key }),
+    useTranslation: () => ({
+        t: (key: string, options?: Record<string, string>) =>
+            key.replace(/\{\{(\w+)\}\}/g, (_match, name) => options?.[name] ?? ""),
+    }),
 }));
 
 vi.mock("broadcast-channel", () => {
@@ -1470,7 +1473,7 @@ describe("an implicit client asking for a fresh login", () => {
             fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
         });
 
-        expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect password");
+        expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect password for Test User");
         expect(screen.getByLabelText("Password")).toHaveValue("");
         expect(postConsentResponseAccept).not.toHaveBeenCalled();
     });

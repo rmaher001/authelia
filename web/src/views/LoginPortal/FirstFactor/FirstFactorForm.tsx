@@ -100,6 +100,11 @@ const FirstFactorForm = function (props: Props) {
         focusUsername();
     }, [passwordFormOpen, focusUsername]);
 
+    const handleUsePasskey = () => {
+        setPassword("");
+        setPasswordOpened(false);
+    };
+
     const handleUsePassword = () => {
         focusOnOpenRef.current = true;
         setPasswordOpened(true);
@@ -384,8 +389,8 @@ const FirstFactorForm = function (props: Props) {
                                 id={passwordFormOpen ? "use-passkey-button" : "use-password-button"}
                                 type="button"
                                 disabled={disabled || loading}
-                                className="cursor-pointer py-2 text-base text-primary underline-offset-4 hover:underline disabled:opacity-50"
-                                onClick={passwordFormOpen ? () => setPasswordOpened(false) : handleUsePassword}
+                                className="cursor-pointer py-2 text-base text-link underline-offset-4 hover:underline disabled:opacity-50"
+                                onClick={passwordFormOpen ? handleUsePasskey : handleUsePassword}
                             >
                                 {passwordFormOpen
                                     ? translate("Use a passkey instead")
@@ -398,7 +403,7 @@ const FirstFactorForm = function (props: Props) {
                             <button
                                 id="reset-password-button"
                                 type="button"
-                                className="cursor-pointer py-[13.5px] text-base text-primary underline-offset-4 hover:underline"
+                                className="cursor-pointer py-[13.5px] text-base text-link underline-offset-4 hover:underline"
                                 onClick={handleResetPasswordClick}
                             >
                                 {translate("Reset password?")}

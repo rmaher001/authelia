@@ -8,7 +8,6 @@ import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { useTranslation } from "react-i18next";
 import { Route, Routes } from "react-router";
 
-import LogoutButton from "@components/LogoutButton";
 import {
     SecondFactorPasswordSubRoute,
     SecondFactorPushSubRoute,
@@ -28,6 +27,7 @@ import { SecondFactorMethod } from "@models/Methods";
 import { UserInfo } from "@models/UserInfo";
 import { AuthenticationLevel } from "@services/State";
 import { setPreferred2FAMethod } from "@services/UserInfo";
+import AuthenticatedView from "@views/LoginPortal/AuthenticatedView/AuthenticatedView";
 import MethodSelectionDialog from "@views/LoginPortal/SecondFactor/MethodSelectionDialog";
 
 const OneTimePasswordMethod = lazy(() => import("@views/LoginPortal/SecondFactor/OneTimePasswordMethod"));
@@ -85,6 +85,9 @@ const SecondFactorForm = function (props: Props) {
     const signedIn = props.authenticationLevel === AuthenticationLevel.TwoFactor;
     const anyRegistered = props.userInfo.has_totp || props.userInfo.has_webauthn || props.userInfo.has_duo;
     const showMethods = props.factorKnowledge && anyRegistered && props.configuration.available_methods.size > 1;
+
+    // Whatever the method, and with a passkey sign-in none was asked for: nothing is left to ask.
+    if (signedIn) return <AuthenticatedView userInfo={props.userInfo} />;
 
     return (
         <LoginLayout id={"second-factor-stage"}>
@@ -159,29 +162,25 @@ const SecondFactorForm = function (props: Props) {
                     </Routes>
                 </div>
                 <div className="mt-6 flex flex-col items-center gap-1">
-                    {showMethods && !signedIn ? (
+                    {showMethods ? (
                         <button
                             id={"methods-button"}
                             type={"button"}
-                            className="cursor-pointer py-2 text-base text-primary underline-offset-4 hover:underline disabled:opacity-50"
+                            className="cursor-pointer py-2 text-base text-link underline-offset-4 hover:underline disabled:opacity-50"
                             onClick={handleMethodSelectionClick}
                         >
                             {translate("Use another method")}
                         </button>
                     ) : null}
-                    {signedIn ? (
-                        <LogoutButton />
-                    ) : (
-                        // Leaves a sign-in started as the wrong user; with a flow present, the flow is kept.
-                        <button
-                            id={"cancel-button"}
-                            type={"button"}
-                            className="cursor-pointer py-2 text-base text-muted-foreground underline-offset-4 hover:underline disabled:opacity-50"
-                            onClick={() => doSignOut(flowPresent)}
-                        >
-                            {translate("Cancel")}
-                        </button>
-                    )}
+                    {/* Leaves a sign-in started as the wrong user; with a flow present, the flow is kept. */}
+                    <button
+                        id={"cancel-button"}
+                        type={"button"}
+                        className="cursor-pointer py-2 text-base text-muted-foreground underline-offset-4 hover:underline disabled:opacity-50"
+                        onClick={() => doSignOut(flowPresent)}
+                    >
+                        {translate("Cancel")}
+                    </button>
                 </div>
             </div>
         </LoginLayout>

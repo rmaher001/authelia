@@ -59,7 +59,7 @@ const SettingsLayout = function (props: Props) {
                         size="icon"
                         aria-label="open drawer"
                         onClick={handleToggleDrawer}
-                        className="mr-4 text-primary hover:bg-primary/10"
+                        className="mr-4 text-link hover:bg-primary/10"
                     >
                         <Menu className="size-6" />
                     </Button>
@@ -100,19 +100,19 @@ interface NavItem {
 
 const navItems: NavItem[] = [
     {
-        icon: <LayoutDashboard className="size-5 text-primary" />,
+        icon: <LayoutDashboard className="size-5 text-link" />,
         keyname: "overview",
         pathname: SettingsRoute,
         text: "Overview",
     },
     {
-        icon: <Shield className="size-5 text-primary" />,
+        icon: <Shield className="size-5 text-link" />,
         keyname: "security",
         pathname: `${SettingsRoute}${SecuritySubRoute}`,
         text: "Security",
     },
     {
-        icon: <ShieldCheck className="size-5 text-primary" />,
+        icon: <ShieldCheck className="size-5 text-link" />,
         keyname: "twofactor",
         pathname: `${SettingsRoute}${SettingsTwoFactorAuthenticationSubRoute}`,
         text: "Two-Factor Authentication",

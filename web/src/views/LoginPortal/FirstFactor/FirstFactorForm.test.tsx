@@ -716,10 +716,14 @@ describe("passkey first", () => {
         expect(screen.queryByText("or")).not.toBeInTheDocument();
         expect(screen.queryByText("Use a password instead")).not.toBeInTheDocument();
         expect(getUsername()).toHaveFocus();
+        fillCredentials();
 
         fireEvent.click(screen.getByRole("button", { name: "Use a passkey instead" }));
         expect(screen.getByTestId("passkey-form")).toBeInTheDocument();
         expect(screen.queryByLabelText(/Username/)).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
+        expect(getPassword()).toHaveValue("");
     });
 
     it("disables the password button while a passkey sign-in is in progress", () => {

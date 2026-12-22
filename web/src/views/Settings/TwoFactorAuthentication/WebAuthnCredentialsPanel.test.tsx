@@ -129,7 +129,7 @@ afterEach(() => {
 describe("rendering", () => {
     it("renders panel with title and add button", () => {
         renderPanel({ credentials: undefined });
-        expect(screen.getByText("WebAuthn Credentials")).toBeInTheDocument();
+        expect(screen.getByText("Passkeys")).toBeInTheDocument();
         expect(screen.getByText("Add")).toBeInTheDocument();
     });
 
