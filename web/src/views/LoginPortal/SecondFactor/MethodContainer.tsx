@@ -6,7 +6,7 @@ import { Fragment, ReactNode } from "react";
 
 import { useTranslation } from "react-i18next";
 
-import InformationIcon from "@components/InformationIcon";
+import { Button } from "@components/UI/Button";
 import Authenticated from "@views/LoginPortal/Authenticated";
 
 export enum State {
@@ -38,6 +38,11 @@ const DefaultMethodContainer = function (props: Props) {
         registerMessage = translate("Register device");
     }
 
+    // While a registered factor is being asked for, the page asks for that and nothing else.
+    const showRegister =
+        !!props.onRegisterClick &&
+        !(props.registered && props.state === State.METHOD && props.title !== translate("Push Notification"));
+
     let container: ReactNode;
     let stateClass: string = "";
     switch (props.state) {
@@ -57,30 +62,34 @@ const DefaultMethodContainer = function (props: Props) {
 
     return (
         <div id={props.id}>
-            <h6 className="text-xl font-medium">{props.title}</h6>
-            <div id={"2fa-container"} className={`${stateClass} h-[200px]`}>
-                <div className="flex h-full w-full flex-wrap content-center items-center justify-center">
-                    {container}
-                </div>
+            {props.state === State.ALREADY_AUTHENTICATED ? null : (
+                <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+                    {props.state === State.NOT_REGISTERED ? translate("Set up sign-in") : props.title}
+                </h1>
+            )}
+            <div id={"2fa-container"} className={`${stateClass} py-5`}>
+                <div className="flex w-full flex-col items-center justify-center gap-4">{container}</div>
             </div>
             {props.onSelectClick && props.registered ? (
                 <button
                     id={"selection-link"}
-                    className="text-base text-primary underline-offset-4 hover:underline"
+                    className="cursor-pointer py-2 text-base text-primary underline-offset-4 hover:underline disabled:opacity-50"
                     onClick={props.onSelectClick}
                 >
                     {translate("Select a Device")}
                 </button>
             ) : null}
-            {(props.onRegisterClick && props.title !== "Push Notification") ||
-            (props.onRegisterClick && props.title === "Push Notification" && props.duoSelfEnrollment) ? (
-                <button
+            {(showRegister && props.title !== "Push Notification") ||
+            (showRegister && props.title === "Push Notification" && props.duoSelfEnrollment) ? (
+                <Button
                     id={"register-link"}
-                    className="text-base text-primary underline-offset-4 hover:underline"
+                    className="w-full"
+                    variant={props.registered ? "ghost" : "default"}
+                    color={"primary"}
                     onClick={props.onRegisterClick}
                 >
                     {registerMessage}
-                </button>
+                </Button>
             ) : null}
         </div>
     );
@@ -96,21 +105,15 @@ function NotRegisteredContainer(props: NotRegisteredContainerProps) {
     let infoText;
     if (props.title === translate("Push Notification")) {
         infoText = props.duoSelfEnrollment
-            ? translate("Register your first device by clicking on the link below")
+            ? translate("Register a device to finish signing in")
             : translate("Contact your administrator to register a device");
     } else {
-        infoText = translate("Register your first device by clicking on the link below");
+        infoText = translate("Register a device to finish signing in");
     }
 
     return (
         <Fragment>
-            <div className="mb-4 flex basis-full justify-center">
-                <InformationIcon />
-            </div>
-            <p className="text-[#5858ff]">
-                {translate("The resource you're attempting to access requires two-factor authentication")}
-            </p>
-            <p className="text-[#5858ff]">{infoText}</p>
+            <p className="text-muted-foreground">{infoText}</p>
         </Fragment>
     );
 }
@@ -123,8 +126,8 @@ interface MethodContainerProps {
 function MethodContainer(props: MethodContainerProps) {
     return (
         <Fragment>
-            <div className="mb-4">{props.children}</div>
-            <p>{props.explanation}</p>
+            {props.explanation ? <p className="text-muted-foreground">{props.explanation}</p> : null}
+            <div>{props.children}</div>
         </Fragment>
     );
 }

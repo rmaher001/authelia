@@ -2,20 +2,13 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { ReactNode, useEffect } from "react";
 
 import { useTranslation } from "react-i18next";
 
-import UserSvg from "@assets/images/user.svg?react";
-import AppBarLoginPortal from "@components/AppBarLoginPortal";
-import Brand from "@components/Brand";
 import PrivacyPolicyDrawer from "@components/PrivacyPolicyDrawer";
 import TypographyWithTooltip from "@components/TypographyWithTooltip";
 import { EncodedName } from "@constants/constants";
-import { useLanguageContext } from "@contexts/LanguageContext";
-import { Language } from "@models/LocaleInformation";
-import { UserInfo } from "@models/UserInfo";
-import { getLocaleInformation } from "@services/LocaleInformation";
 import { getLogoOverride } from "@utils/Configuration";
 import { cn } from "@utils/Styles";
 
@@ -34,16 +27,11 @@ export interface Props {
     titleTooltip?: null | string;
     subtitle?: null | string;
     subtitleTooltip?: null | string;
-    userInfo?: UserInfo;
     maxWidth?: false | string;
 }
 
 const LoginLayout = function (props: Props) {
     const { t: translate } = useTranslation();
-    const { locale, setLocale } = useLanguageContext();
-
-    const [localeList, setLocaleList] = useState<Language[]>([]);
-
     const logo = getLogoOverride() ? (
         <img
             src="./static/media/logo.png"
@@ -51,31 +39,7 @@ const LoginLayout = function (props: Props) {
             className="mx-auto my-2 w-16"
             style={{ fill: "var(--custom-icon)" }}
         />
-    ) : (
-        <UserSvg className="mx-auto my-2 w-16" style={{ fill: "var(--custom-icon)" }} />
-    );
-
-    const handleChangeLanguage = (locale: string) => {
-        setLocale(locale);
-    };
-
-    const fetchLocaleInformation = useCallback(async () => {
-        try {
-            const data = await getLocaleInformation();
-            setLocaleList(data.languages);
-
-            return data;
-        } catch (err) {
-            console.error("could not get locale list:", err);
-        }
-    }, []);
-
-    useEffect(() => {
-        const fetchData = async () => {
-            await fetchLocaleInformation();
-        };
-        void fetchData();
-    }, [fetchLocaleInformation]);
+    ) : null;
 
     useEffect(() => {
         document.title = translate("Login - {{authelia}}", { authelia: atob(String.fromCodePoint(...EncodedName)) });
@@ -85,16 +49,10 @@ const LoginLayout = function (props: Props) {
 
     return (
         <div>
-            <AppBarLoginPortal
-                userInfo={props.userInfo}
-                onLocaleChange={handleChangeLanguage}
-                localeList={localeList}
-                localeCurrent={locale}
-            />
-            <div id={props.id} className="flex min-h-[90vh] items-center justify-center text-center">
+            <div id={props.id} className="flex min-h-svh items-center justify-center text-center">
                 <div className={cn("mx-auto w-full px-8", containerMaxWidth)}>
                     <div className="flex flex-col items-stretch">
-                        <div className="w-full p-2">{logo}</div>
+                        {logo ? <div className="w-full p-2">{logo}</div> : null}
                         {props.title ? (
                             <div className="w-full">
                                 <TypographyWithTooltip
@@ -113,8 +71,7 @@ const LoginLayout = function (props: Props) {
                                 />
                             </div>
                         ) : null}
-                        <div className="mt-2 py-2">{props.children}</div>
-                        <Brand />
+                        <div className="mt-5 py-2">{props.children}</div>
                     </div>
                 </div>
                 <PrivacyPolicyDrawer />

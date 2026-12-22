@@ -33,7 +33,7 @@ function FloatingInput({
                 aria-invalid={error}
                 data-slot="floating-input"
                 className={cn(
-                    "peer h-14 w-full rounded border border-input bg-transparent px-3 pt-5 pb-1.5 text-base outline-none transition-colors",
+                    "peer h-14 w-full rounded-xl border border-input bg-card px-3 pt-5 pb-1.5 text-base outline-none transition-colors",
                     "focus:border-primary focus:ring-2 focus:ring-primary/30",
                     "disabled:cursor-not-allowed disabled:opacity-50",
                     "placeholder-transparent",

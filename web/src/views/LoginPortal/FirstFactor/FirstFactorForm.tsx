@@ -14,7 +14,6 @@ import { Checkbox } from "@components/UI/Checkbox";
 import { FloatingInput } from "@components/UI/FloatingInput";
 import { Label } from "@components/UI/Label";
 import { PasswordVisibilityToggle } from "@components/UI/PasswordVisibilityToggle";
-import { Separator } from "@components/UI/Separator";
 import { Spinner } from "@components/UI/Spinner";
 import { ResetPasswordStep1Route } from "@constants/Routes";
 import { RedirectionURL, RequestMethod } from "@constants/SearchParams";
@@ -293,20 +292,11 @@ const FirstFactorForm = function (props: Props) {
 
     const passwordForm = (
         <Fragment>
-            {props.passkeyLogin ? (
-                <div className="w-full">
-                    <div className="relative flex items-center py-2">
-                        <Separator className="flex-1" />
-                        <span className="px-3 text-sm uppercase text-muted-foreground">{translate("or")}</span>
-                        <Separator className="flex-1" />
-                    </div>
-                </div>
-            ) : null}
             <div className="w-full">
                 <FloatingInput
                     ref={usernameRef}
                     id="username-textfield"
-                    label={`${translate("Username")} *`}
+                    label={translate("Username")}
                     required
                     value={username}
                     error={usernameError}
@@ -322,7 +312,7 @@ const FirstFactorForm = function (props: Props) {
                 <FloatingInput
                     ref={passwordRef}
                     id="password-textfield"
-                    label={`${translate("Password")} *`}
+                    label={translate("Password")}
                     required
                     disabled={disabled}
                     value={password}
@@ -387,22 +377,22 @@ const FirstFactorForm = function (props: Props) {
         <LoginLayout id="first-factor-stage" title={translate("Sign in")}>
             <form id={"form-login"} onSubmit={(e) => e.preventDefault()}>
                 <div className="grid grid-cols-1 gap-5">
-                    {passkeyForm}
-                    {passwordFormOpen ? (
-                        passwordForm
-                    ) : (
+                    {passwordFormOpen ? passwordForm : passkeyForm}
+                    {props.passkeyLogin ? (
                         <div className="flex w-full flex-row justify-center">
                             <button
-                                id="use-password-button"
+                                id={passwordFormOpen ? "use-passkey-button" : "use-password-button"}
                                 type="button"
                                 disabled={disabled || loading}
-                                className="cursor-pointer py-[13.5px] text-base text-foreground underline underline-offset-4"
-                                onClick={handleUsePassword}
+                                className="cursor-pointer py-2 text-base text-primary underline-offset-4 hover:underline disabled:opacity-50"
+                                onClick={passwordFormOpen ? () => setPasswordOpened(false) : handleUsePassword}
                             >
-                                {translate("Use a password instead")}
+                                {passwordFormOpen
+                                    ? translate("Use a passkey instead")
+                                    : translate("Use a password instead")}
                             </button>
                         </div>
-                    )}
+                    ) : null}
                     {props.resetPassword ? (
                         <div className="-my-2 flex w-full flex-row justify-end">
                             <button

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 
 import LoginLayout from "@layouts/LoginLayout";
 
@@ -38,35 +38,22 @@ vi.mock("@constants/constants", () => ({
     EncodedName: [81, 88, 86, 48, 97, 71, 86, 115, 97, 87, 69, 61],
 }));
 
-const mockSetLocale = vi.fn();
-vi.mock("@contexts/LanguageContext", () => ({
-    useLanguageContext: () => ({ locale: "en", setLocale: mockSetLocale }),
-}));
-
-vi.mock("@services/LocaleInformation", () => ({
-    getLocaleInformation: vi.fn().mockResolvedValue({ languages: [{ display: "English", locale: "en" }] }),
-}));
-
 vi.mock("@utils/Configuration", () => ({
     getLogoOverride: vi.fn(() => false),
 }));
-
-beforeEach(() => {
-    mockSetLocale.mockReset();
-});
 
 afterEach(() => {
     vi.restoreAllMocks();
 });
 
-it("renders with default SVG logo", async () => {
+it("shows no user icon, language menu, account menu or vendor line", async () => {
     await act(async () => {
         render(<LoginLayout />);
     });
 
-    expect(screen.getByTestId("user-svg")).toBeInTheDocument();
-    expect(screen.getByTestId("app-bar")).toBeInTheDocument();
-    expect(screen.getByTestId("brand")).toBeInTheDocument();
+    expect(screen.queryByTestId("user-svg")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("app-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("brand")).not.toBeInTheDocument();
     expect(screen.getByTestId("privacy-policy")).toBeInTheDocument();
 });
 
@@ -123,29 +110,4 @@ it("sets the document title", async () => {
 
     expect(document.title).not.toBe("Sentinel Title");
     expect(document.title).toContain("Login");
-});
-
-it("calls setLocale when language is changed", async () => {
-    await act(async () => {
-        render(<LoginLayout />);
-    });
-
-    await act(async () => {
-        fireEvent.click(screen.getByTestId("change-locale"));
-    });
-
-    expect(mockSetLocale).toHaveBeenCalledWith("fr");
-});
-
-it("logs error when locale fetch fails", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const { getLocaleInformation } = await import("@services/LocaleInformation");
-    vi.mocked(getLocaleInformation).mockRejectedValueOnce(new Error("fetch failed"));
-
-    render(<LoginLayout />);
-
-    await waitFor(() => {
-        expect(console.error).toHaveBeenCalledWith("could not get locale list:", expect.any(Error));
-    });
 });

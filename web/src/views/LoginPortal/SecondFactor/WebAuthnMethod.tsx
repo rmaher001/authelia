@@ -139,8 +139,8 @@ const WebAuthnMethod = function (props: Props) {
     return (
         <MethodContainer
             id={props.id}
-            title={translate("Security Key")}
-            explanation={translate("Touch the token of your security key")}
+            title={translate("Passkey")}
+            explanation={""}
             duoSelfEnrollment={false}
             registered={props.registered}
             state={methodState}

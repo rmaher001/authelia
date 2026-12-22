@@ -21,6 +21,12 @@ beforeEach(() => {
     vi.mocked(IsCapsLockModified).mockReturnValue(null);
 });
 
+it("names the field inside it, with the label kept for screen readers", () => {
+    render(<DecisionFormReauthentication disabled={false} error={false} value="" onChange={vi.fn()} />);
+    expect(screen.getByLabelText("Password")).toHaveAttribute("placeholder", "Password");
+    expect(screen.getByText("Password")).toHaveClass("sr-only");
+});
+
 it("renders a password input", () => {
     render(<DecisionFormReauthentication value={""} error={false} disabled={false} onChange={vi.fn()} />);
 

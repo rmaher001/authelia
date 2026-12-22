@@ -106,7 +106,7 @@ afterEach(() => {
 describe("rendering", () => {
     it("renders method container with security key title", async () => {
         renderMethod();
-        expect(screen.getByTestId("method-container")).toHaveAttribute("data-title", "Security Key");
+        expect(screen.getByTestId("method-container")).toHaveAttribute("data-title", "Passkey");
         expect(screen.getByTestId("webauthn-try-icon")).toBeInTheDocument();
         await waitFor(() => expect(getOptionsMock).toHaveBeenCalled());
     });

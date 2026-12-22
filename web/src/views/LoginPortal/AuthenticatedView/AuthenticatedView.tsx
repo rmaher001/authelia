@@ -5,9 +5,11 @@
 import { useTranslation } from "react-i18next";
 
 import LogoutButton from "@components/LogoutButton";
+import { Button } from "@components/UI/Button";
+import { SettingsRoute } from "@constants/Routes";
+import { useRouterNavigate } from "@hooks/RouterNavigate";
 import MinimalLayout from "@layouts/MinimalLayout";
 import { UserInfo } from "@models/UserInfo";
-import Authenticated from "@views/LoginPortal/Authenticated";
 
 export interface Props {
     userInfo: UserInfo;
@@ -15,20 +17,15 @@ export interface Props {
 
 const AuthenticatedView = function (props: Props) {
     const { t: translate } = useTranslation();
+    const navigate = useRouterNavigate();
 
     return (
-        <MinimalLayout
-            id={"authenticated-view"}
-            title={`${translate("Hi")} ${props.userInfo.display_name}`}
-            userInfo={props.userInfo}
-        >
-            <div className="flex flex-col items-center justify-center">
-                <div className="w-full">
-                    <LogoutButton />
-                </div>
-                <div className="my-4 w-full rounded-[10px] border border-border p-8">
-                    <Authenticated />
-                </div>
+        <MinimalLayout id={"authenticated-view"} title={props.userInfo.display_name}>
+            <div id="authenticated-stage" className="flex flex-col gap-2">
+                <Button id="settings-button" className="w-full" onClick={() => navigate(SettingsRoute)}>
+                    {translate("Settings")}
+                </Button>
+                <LogoutButton />
             </div>
         </MinimalLayout>
     );

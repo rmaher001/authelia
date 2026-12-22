@@ -135,7 +135,7 @@ const PasskeyForm = function (props: Props) {
             <Button
                 id="passkey-sign-in-button"
                 variant="default"
-                className="h-14 w-full text-lg"
+                className="w-full"
                 onClick={handleSignIn}
                 disabled={props.disabled}
             >

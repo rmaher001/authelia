@@ -24,7 +24,7 @@ const variantClassMap: Record<TypographyVariant, { tag: keyof JSX.IntrinsicEleme
     h2: { className: "text-4xl font-light", tag: "h2" },
     h3: { className: "text-3xl", tag: "h3" },
     h4: { className: "text-2xl", tag: "h4" },
-    h5: { className: "text-2xl font-normal", tag: "h5" },
+    h5: { className: "text-[1.75rem] leading-tight font-semibold tracking-tight", tag: "h5" },
     h6: { className: "text-xl font-medium", tag: "h6" },
     subtitle1: { className: "text-base", tag: "h6" },
     subtitle2: { className: "text-sm font-medium", tag: "h6" },

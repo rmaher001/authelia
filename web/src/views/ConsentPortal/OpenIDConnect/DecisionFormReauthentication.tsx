@@ -69,11 +69,14 @@ function DecisionFormReauthentication({ disabled, error, failure, onChange, ref,
                     {failure}
                 </FieldError>
             ) : null}
-            <FieldLabel htmlFor="password-textfield">{translate("Password", { ns: "portal" })}</FieldLabel>
+            <FieldLabel htmlFor="password-textfield" className="sr-only">
+                {translate("Password", { ns: "portal" })}
+            </FieldLabel>
             <InputGroup>
                 <InputGroupInput
                     id={"password-textfield"}
                     name={"password"}
+                    placeholder={translate("Password", { ns: "portal" })}
                     ref={ref}
                     error={invalid}
                     disabled={disabled}

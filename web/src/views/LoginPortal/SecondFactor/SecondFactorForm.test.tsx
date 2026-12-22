@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
     localStorageMethodAvailable: false,
     navigate: vi.fn(),
     setLocalStorageMethod: vi.fn(),
+    signOut: vi.fn(),
     supportsWebAuthn: true,
 }));
 
@@ -42,6 +43,10 @@ vi.mock("@contexts/NotificationsContext", () => ({
     useNotifications: () => ({
         createErrorNotification: mocks.createErrorNotification,
     }),
+}));
+
+vi.mock("@hooks/SignOut", () => ({
+    useSignOut: () => mocks.signOut,
 }));
 
 vi.mock("@hooks/RouterNavigate", () => ({
@@ -179,39 +184,51 @@ afterEach(() => {
 });
 
 describe("rendering", () => {
-    it("renders login layout with user greeting", async () => {
+    it("shows no greeting and a cancel that signs out", async () => {
         renderForm();
-        expect(await screen.findByTestId("login-layout")).toHaveAttribute("data-title", "Hi John");
-        expect(screen.getByTestId("logout-button")).toBeInTheDocument();
+        expect(await screen.findByTestId("login-layout")).not.toHaveAttribute("data-title");
+        expect(screen.queryByTestId("logout-button")).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(mocks.signOut).toHaveBeenCalledWith(false);
     });
 
     it("renders methods button when multiple methods available", () => {
         renderForm();
-        expect(screen.getByText("Methods")).toBeInTheDocument();
+        expect(screen.getByText("Use another method")).toBeInTheDocument();
         expect(screen.getByTestId("method-selection-dialog")).toBeInTheDocument();
     });
 
     it("does not render methods button when only one method available", () => {
         renderForm({ configuration: { available_methods: new Set([SecondFactorMethod.TOTP]) } });
-        expect(screen.queryByText("Methods")).not.toBeInTheDocument();
+        expect(screen.queryByText("Use another method")).not.toBeInTheDocument();
         expect(screen.queryByTestId("method-selection-dialog")).not.toBeInTheDocument();
+    });
+
+    it("offers no other method before anything is registered", () => {
+        renderForm({ userInfo: { ...defaultProps.userInfo, has_totp: false, has_webauthn: false } });
+        expect(screen.queryByText("Use another method")).not.toBeInTheDocument();
     });
 
     it("does not render methods button without the knowledge factor", () => {
         renderForm({ factorKnowledge: false });
-        expect(screen.queryByText("Methods")).not.toBeInTheDocument();
+        expect(screen.queryByText("Use another method")).not.toBeInTheDocument();
     });
 
-    it("renders the switch user button when a flow is present", () => {
+    it("keeps the flow when cancelling, so another user can sign in", () => {
         mocks.flowPresent = true;
 
         renderForm();
 
-        expect(screen.getByTestId("switch-user-button")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+        expect(mocks.signOut).toHaveBeenCalledWith(true);
+        expect(screen.queryByTestId("switch-user-button")).not.toBeInTheDocument();
     });
 
-    it("hides the switch user button without a flow", () => {
-        renderForm();
+    it("offers log out, not cancel, once signed in", () => {
+        renderForm({ authenticationLevel: AuthenticationLevel.TwoFactor });
+        expect(screen.getByTestId("logout-button")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
         expect(screen.queryByTestId("switch-user-button")).not.toBeInTheDocument();
     });
 
@@ -324,7 +341,7 @@ describe("method selection", () => {
     it("opens the dialog from the methods button", async () => {
         renderForm();
 
-        fireEvent.click(screen.getByText("Methods"));
+        fireEvent.click(screen.getByText("Use another method"));
 
         await waitFor(() => expect(screen.getByTestId("method-selection-dialog")).toHaveAttribute("data-open", "true"));
     });
@@ -332,7 +349,7 @@ describe("method selection", () => {
     it("closes the dialog", async () => {
         renderForm();
 
-        fireEvent.click(screen.getByText("Methods"));
+        fireEvent.click(screen.getByText("Use another method"));
         await waitFor(() => expect(screen.getByTestId("method-selection-dialog")).toHaveAttribute("data-open", "true"));
 
         fireEvent.click(screen.getByTestId("dialog-close"));
@@ -382,7 +399,7 @@ describe("method selection", () => {
     it("closes the dialog after a method is selected", async () => {
         renderForm();
 
-        fireEvent.click(screen.getByText("Methods"));
+        fireEvent.click(screen.getByText("Use another method"));
         await waitFor(() => expect(screen.getByTestId("method-selection-dialog")).toHaveAttribute("data-open", "true"));
 
         fireEvent.click(screen.getByTestId("select-totp"));

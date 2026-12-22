@@ -90,10 +90,10 @@ describe("rendering", () => {
         expect(screen.getByTestId("passkey-icon")).toBeInTheDocument();
     });
 
-    it("shows a large button and no separator, as it comes first", () => {
+    it("shows a full-width button and no separator, as it comes first", () => {
         renderForm();
         expect(screen.queryByText("or")).not.toBeInTheDocument();
-        expect(getButton()).toHaveClass("h-14");
+        expect(getButton()).toHaveClass("w-full");
     });
 
     it("renders button as disabled when disabled prop is true", () => {

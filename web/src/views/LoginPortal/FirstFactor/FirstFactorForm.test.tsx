@@ -631,12 +631,15 @@ describe("passkey integration", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
         fillCredentials();
+        fireEvent.click(screen.getByRole("button", { name: "Use a passkey instead" }));
         fireEvent.click(screen.getByTestId("passkey-start"));
+        expect(screen.getByTestId("passkey-form")).toHaveAttribute("data-disabled", "true");
+        fireEvent.click(screen.getByTestId("passkey-stop"));
+        fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
 
         await waitFor(() => expect(getUsername()).toHaveValue(""));
         expect(getPassword()).toHaveValue("");
         expect(props.onAuthenticationStart).toHaveBeenCalled();
-        expect(screen.getByTestId("passkey-form")).toHaveAttribute("data-disabled", "true");
     });
 
     it("stops loading when passkey authentication stops", async () => {
@@ -706,13 +709,17 @@ describe("passkey first", () => {
         expect(precedes(screen.getByTestId("passkey-form"), usePassword)).toBe(true);
     });
 
-    it("opens the password form below the passkey and focuses the username at once when asked", () => {
+    it("shows only the password form once asked, focuses the username, and can go back to the passkey", () => {
         renderForm({ passkeyLogin: true });
         fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
-        expect(precedes(screen.getByTestId("passkey-form"), screen.getByText("or"))).toBe(true);
-        expect(precedes(screen.getByText("or"), getUsername())).toBe(true);
+        expect(screen.queryByTestId("passkey-form")).not.toBeInTheDocument();
+        expect(screen.queryByText("or")).not.toBeInTheDocument();
         expect(screen.queryByText("Use a password instead")).not.toBeInTheDocument();
         expect(getUsername()).toHaveFocus();
+
+        fireEvent.click(screen.getByRole("button", { name: "Use a passkey instead" }));
+        expect(screen.getByTestId("passkey-form")).toBeInTheDocument();
+        expect(screen.queryByLabelText(/Username/)).not.toBeInTheDocument();
     });
 
     it("disables the password button while a passkey sign-in is in progress", () => {

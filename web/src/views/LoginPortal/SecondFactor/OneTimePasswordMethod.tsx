@@ -164,8 +164,8 @@ const OneTimePasswordMethod = function (props: Props) {
     return (
         <MethodContainer
             id={props.id}
-            title={translate("One-Time Password")}
-            explanation={translate("Enter One-Time Password")}
+            title={translate("Enter your code")}
+            explanation={translate("From your authenticator app")}
             duoSelfEnrollment={false}
             registered={props.registered}
             state={methodState}
